@@ -1,13 +1,16 @@
 const prisma = require('../../config/prisma');
+const { availableInventory } = require('./availability.mts');
 const { parsePagination } = require('../../shared/http/pagination');
 const { invalid } = require('../../shared/http/validate');
-const userSelect = Object.fromEntries(['id', 'estatus', 'tipo', 'nombre', 'fechaNacimiento', 'genero', 'telefono', 'correo', 'domicilio', 'ciudad', 'estadoDireccion', 'codigoPostal', 'referenciasDomicilio', 'latitud', 'longitud', 'fotoPerfil'].map(key => [key, true]));
+const { roleNumber, statusNumber } = require('../identity/enums');
+const { catalogSelect, productSelect, inventorySelect, productDto, inventoryDto } = require('./catalogDto');
+const userSelect = Object.fromEntries(['id', 'estatus', 'tipo', 'nombre', 'fechaNacimiento', 'genero', 'telefono', 'correo', 'fotoPerfil'].map(key => [key, true]));
 const definitions = {
-  users: { model: 'tusuarios', select: userSelect, search: 'nombre' },
-  products: { model: 'tproductos', search: 'nombre' },
-  inventory: { model: 'tinventario', include: { tproductos: true, tproveedores: true, tsucursales: true } },
-  catalog: { model: 'tinventario', include: { tproductos: true, tsucursales: true }, where: { estatus: 1, cantidad: { gt: 0 }, tproductos: { estatus: 1 } } },
-  payments: { model: 'tpagos' },
+  users: { model: 'tusuarios', select: userSelect, where: { anonymizedAt: null }, search: 'nombre' },
+  products: { model: 'tproductos', select: productSelect, search: 'nombre' },
+  inventory: { model: 'tinventario', select: inventorySelect },
+  catalog: { model: 'tinventario', select: catalogSelect, where: availableInventory },
+  payments: { model: 'tpagos', select: require('../logistics/delivery.mts').paymentFields },
   logs: { model: 'tlogs', search: 'descripcion' },
 };
 async function list(kind, query = {}, ownerId) {
@@ -15,7 +18,7 @@ async function list(kind, query = {}, ownerId) {
   for (const key of Object.keys(query)) if (!['page', 'pageSize', 'sort', 'q', ...(kind === 'logs' ? ['modulo', 'nivel', 'accion', 'limit'] : [])].includes(key)) invalid(key);
   const definition = definitions[kind];
   const where = { ...definition.where };
-  if (kind === 'payments' && ownerId) where.usuario = ownerId;
+  if (kind === 'payments' && ownerId) where.pedido = { userId: Number(ownerId) };
   if (query.q) {
     if (definition.search) where[definition.search] = { contains: query.q, mode: 'insensitive' };
     else if (['catalog', 'inventory'].includes(kind)) where.tproductos = { ...where.tproductos, nombre: { contains: query.q, mode: 'insensitive' } };
@@ -30,10 +33,12 @@ async function list(kind, query = {}, ownerId) {
   const args = { where, skip, take, orderBy: { id: query.sort === '-id' ? 'desc' : 'asc' }, ...(definition.select ? { select: definition.select } : {}), ...(definition.include ? { include: definition.include } : {}) };
   const [rows, total] = await prisma.$transaction([prisma[definition.model].findMany(args), prisma[definition.model].count({ where })], { isolationLevel: 'RepeatableRead' });
   let items = rows;
+  if (kind === 'users') items = rows.map(user => ({ ...user, fechaNacimiento: user.fechaNacimiento?.toISOString().slice(0, 10) ?? null, tipo: roleNumber(user.tipo), estatus: statusNumber(user.estatus) }));
+  if (kind === 'products') items = rows.map(productDto);
+  if (kind === 'inventory') items = rows.map(inventoryDto);
   if (kind === 'catalog') items = rows.map(row => require('../../services/ProductService').formatCatalogItem(row));
   if (kind === 'payments') {
-    const enriched = await require('../../services/CommerceService').attachPaymentRelations(rows, { includeSales: true });
-    items = ownerId ? enriched.map(require('../../utils/paymentDto').customerPayment) : enriched.map(row => ({ ...row, usuario_nombre: row.tusuarios?.nombre, usuario_correo: row.tusuarios?.correo, productos: row.tventas?.length, unidades: row.tventas?.reduce((n, sale) => n + sale.cantidad, 0) }));
+    items = rows.map(row => require('../logistics/delivery.mts').paymentDto(row, Boolean(ownerId)));
   }
   if (kind === 'logs') items = await require('../../services/MetricService').attachUsers(rows);
   return { items, page, pageSize, total };

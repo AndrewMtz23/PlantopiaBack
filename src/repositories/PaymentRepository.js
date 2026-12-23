@@ -13,7 +13,7 @@ class PaymentRepository extends BaseRepository {
 
   async getPaymentsByUser(userId) {
     return await this.findAll({
-      where: { usuario: Number(userId) },
+      where: { pedido: { userId: Number(userId) } },
       orderBy: { id: 'desc' }
     });
   }
