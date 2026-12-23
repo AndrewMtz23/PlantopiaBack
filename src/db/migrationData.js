@@ -1,6 +1,6 @@
 const Decimal = require('decimal.js');
-const moneyFields = new Set(['subtotal', 'iva', 'envio', 'total', 'precioCompra', 'precioVenta', 'precioUnitario', 'costoUnitario']);
-const jsonFields = new Set(['metadata', 'direccionEntrega']);
+const moneyFields = new Set(['subtotal', 'descuento', 'monto', 'iva', 'envio', 'total', 'precioCompra', 'precioVenta', 'precioUnitario', 'costoUnitario']);
+const jsonFields = new Set(['metadata', 'direccionEnvio', 'payload']);
 function normalizeRow(table, row) {
   return Object.fromEntries(Object.entries(row).map(([key, value]) => {
     if (value === null || value === undefined) return [key, null];
