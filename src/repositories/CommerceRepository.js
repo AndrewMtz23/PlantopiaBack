@@ -1,6 +1,13 @@
 const BaseRepository = require('./BaseRepository');
 const prisma = require('../config/prisma');
 
+const { catalogSelect } = require('../modules/catalog/catalogDto');
+const cartStock = {
+  ...catalogSelect,
+  tsucursales: { select: { nombre: true, estatus: true } },
+  tproductos: { select: { ...catalogSelect.tproductos.select, categoria: { select: { nombre: true, isActive: true } } } },
+};
+
 class CommerceRepository extends BaseRepository {
   constructor() {
     super('tpedido'); // Por defecto para el carrito
@@ -10,15 +17,7 @@ class CommerceRepository extends BaseRepository {
   async getCartByUser(userId) {
     return await prisma.tpedido.findMany({
       where: { usuario: Number(userId) },
-      include: {
-        tinventario: {
-          include: {
-            tproductos: true,
-            tsucursales: true
-          }
-        },
-        tusuarios: true
-      }
+      include: { tinventario: { select: cartStock } }
     });
   }
 
@@ -41,14 +40,7 @@ class CommerceRepository extends BaseRepository {
   async getWishlistByUser(userId) {
     return await prisma.tlista.findMany({
       where: { usuario: Number(userId) },
-      include: {
-        tinventario: {
-          include: {
-            tproductos: true,
-            tsucursales: true
-          }
-        }
-      }
+      include: { tinventario: { select: cartStock } }
     });
   }
 
@@ -61,26 +53,5 @@ class CommerceRepository extends BaseRepository {
     });
   }
 
-  // Ventas (tventas)
-  async createSale(data) {
-    return await prisma.tventas.create({
-      data: {
-        ...data,
-        usuario: Number(data.usuario),
-        producto: Number(data.producto),
-        pago: data.pago ? Number(data.pago) : null
-      }
-    });
-  }
-
-  async getSalesByUser(userId) {
-    return await prisma.tventas.findMany({
-      where: { usuario: Number(userId) },
-      include: {
-        tproductos: true
-      }
-    });
-  }
 }
-
 module.exports = new CommerceRepository();

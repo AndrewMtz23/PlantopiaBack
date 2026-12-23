@@ -1,33 +1,16 @@
 const prisma = require('../config/prisma');
 const Checkout = require('./CheckoutService');
+const { isActiveForSale, saleRelations } = require('../modules/catalog/availability.mts');
+const { operations, orderHistory, pendingOrders, orderFields, deliveryDetails } = require('../modules/logistics/delivery.mts');
 const { quantity, money } = require('./PricingService');
 const AppError = require('../utils/AppError');
 const CommerceRepository = require('../repositories/CommerceRepository');
 const { writeActivityLog } = require('../utils/activityLog');
 
 class CommerceService {
-  formatInventoryProduct(inventory) {
-    const product = inventory.tproductos || {};
-    const branch = inventory.tsucursales || {};
-
-    return {
-      id: inventory.id,
-      inventario_id: inventory.id,
-      producto_id: product.id,
-      producto: product.id,
-      estatus: product.estatus,
-      inventario_estatus: inventory.estatus,
-      sucursal: inventory.sucursal,
-      sucursal_nombre: branch.nombre,
-      cantidad: inventory.cantidad,
-      inventario_cant: inventory.cantidad,
-      nombre: product.nombre,
-      detalles: product.detalles,
-      categoria: product.categoria,
-      precioVenta: product.precioVenta,
-      imagen: product.imagen,
-      imagenUrl: product.imagenUrl,
-    };
+  formatInventoryProduct(stock) {
+    const formatted = require('./ProductService').formatCatalogItem(stock);
+    return { ...formatted, inventario_id: stock.id, inventario_cant: stock.cantidad - stock.reservado };
   }
 
   formatCartItem(item) {
@@ -37,10 +20,11 @@ class CommerceService {
       ...product,
       id: item.id,
       pedido_id: item.id,
+      disponible: isActiveForSale(item.tinventario) && item.tinventario.cantidad > item.tinventario.reservado,
       inventario_id: item.inventario,
       cantidad: item.cantidad,
       subtotal: money(money(item.tinventario.tproductos.precioVenta).times(item.cantidad)).toFixed(2),
-      inventario_cant: item.tinventario?.cantidad || 0,
+      inventario_cant: item.tinventario.cantidad - item.tinventario.reservado,
     };
   }
 
@@ -51,64 +35,19 @@ class CommerceService {
     };
   }
 
-  async attachPaymentRelations(payments, { includeSales = false, userFields = null } = {}) {
-    const paymentIds = payments.map((payment) => payment.id);
-    const userIds = [...new Set(payments.map((payment) => payment.usuario).filter(Boolean).map(Number))];
-
-    const users = userIds.length
-      ? await prisma.tusuarios.findMany({
-          where: { id: { in: userIds } },
-          select: userFields || {
-            id: true,
-            nombre: true,
-            correo: true,
-            telefono: true,
-            domicilio: true,
-            ciudad: true,
-            estadoDireccion: true,
-            codigoPostal: true,
-            referenciasDomicilio: true,
-            latitud: true,
-            longitud: true
-          }
-        })
-      : [];
-    const usersById = new Map(users.map((user) => [user.id, user]));
-
-    let salesByPaymentId = new Map();
-    if (includeSales && paymentIds.length) {
-      const sales = await prisma.tventas.findMany({
-        where: { pago: { in: paymentIds } },
-        include: { tproductos: true }
-      });
-      salesByPaymentId = sales.reduce((map, sale) => {
-        const list = map.get(sale.pago) || [];
-        list.push(sale);
-        map.set(sale.pago, list);
-        return map;
-      }, new Map());
-    }
-
-    return payments.map((payment) => ({
-      ...payment,
-      tusuarios: usersById.get(Number(payment.usuario)) || null,
-      tventas: includeSales ? salesByPaymentId.get(payment.id) || [] : undefined
-    }));
-  }
-
   // Carrito
   async addToCart(userId, inventarioId, cantidad) {
     quantity(cantidad);
     if (!Number.isSafeInteger(Number(inventarioId)) || Number(inventarioId) <= 0) throw new AppError(400, 'INVALID_ID', 'Inventario invalido.');
     return Checkout.transaction(async tx => {
       await Checkout.lockCart(tx, userId);
-      const stock = await tx.tinventario.findUnique({ where: { id: Number(inventarioId) }, include: { tproductos: true } });
-      if (!stock || stock.estatus !== 1 || stock.tproductos.estatus !== 1) throw new AppError(409, 'UNAVAILABLE', 'Producto no disponible.');
+      const stock = await tx.tinventario.findUnique({ where: { id: Number(inventarioId) }, include: saleRelations });
+      if (!stock || !isActiveForSale(stock)) throw new AppError(409, 'UNAVAILABLE', 'Producto no disponible.');
       const where = { usuario_inventario: { usuario: Number(userId), inventario: stock.id } };
       const current = await tx.tpedido.findUnique({ where });
       const count = quantity((current?.cantidad || 0) + cantidad);
-      if (count > stock.cantidad) throw new AppError(409, 'OUT_OF_STOCK', 'Stock insuficiente.');
-      const data = { cantidad: count, subtotal: money(money(stock.tproductos.precioVenta).times(count)).toFixed(2) };
+      if (count > stock.cantidad - stock.reservado) throw new AppError(409, 'OUT_OF_STOCK', 'Stock insuficiente.');
+      const data = { cantidad: count };
       return tx.tpedido.upsert({ where, create: { ...data, usuario: Number(userId), inventario: stock.id }, update: data });
     });
   }
@@ -122,11 +61,11 @@ class CommerceService {
     quantity(payload.cantidad);
     return Checkout.transaction(async tx => {
       await Checkout.lockCart(tx, actorId);
-      const item = await tx.tpedido.findFirst({ where: { id: Number(id), usuario: Number(actorId) }, include: { tinventario: { include: { tproductos: true } } } });
+      const item = await tx.tpedido.findFirst({ where: { id: Number(id), usuario: Number(actorId) }, include: { tinventario: { include: saleRelations } } });
       if (!item) throw new AppError(404, 'NOT_FOUND', 'Articulo no encontrado.');
       const stock = item.tinventario;
-      if (stock.estatus !== 1 || stock.tproductos.estatus !== 1 || payload.cantidad > stock.cantidad) throw new AppError(409, 'UNAVAILABLE', 'Cantidad no disponible.');
-      return tx.tpedido.update({ where: { id: Number(id), usuario: Number(actorId) }, data: { cantidad: payload.cantidad, subtotal: money(money(stock.tproductos.precioVenta).times(payload.cantidad)).toFixed(2) } });
+      if (!isActiveForSale(stock) || payload.cantidad > stock.cantidad - stock.reservado) throw new AppError(409, 'UNAVAILABLE', 'Cantidad no disponible.');
+      return tx.tpedido.update({ where: { id: Number(id), usuario: Number(actorId) }, data: { cantidad: payload.cantidad } });
     });
   }
   async deleteCartItem(actorId, id) {
@@ -190,57 +129,32 @@ class CommerceService {
   }
 
   // Gestión de Pedidos (Para Empleado y Admin)
-  async getPendingOrders() {
-    const payments = await prisma.tpagos.findMany({
-      where: {
-        estadoEntrega: { in: ['preparando', 'listo'] }
-      },
-      orderBy: { fechaRegistro: 'asc' }
-    });
-
-    return this.attachPaymentRelations(payments, {
-      includeSales: true,
-      userFields: { id: true, nombre: true, correo: true, telefono: true, domicilio: true, ciudad: true, estadoDireccion: true, codigoPostal: true, referenciasDomicilio: true, latitud: true, longitud: true }
-    });
+  getOperations(role, userId) {
+    return prisma.$transaction(tx => operations(tx, role, userId), { isolationLevel: 'RepeatableRead' });
   }
 
-  async updateDeliveryStatus(pagoId, status, requestIp, actorId, actorRole) {
-    return require('./PaymentStateService').updateDelivery({ paymentId: pagoId, status, actorId, actorRole });
+  async getOrderHistory(id, role) {
+    const events = await prisma.$transaction(tx => orderHistory(tx, id, role), { isolationLevel: 'RepeatableRead' });
+    if (!events) throw new AppError(404, 'NOT_FOUND', 'Pedido no encontrado.');
+    return events;
   }
 
-  // Logística (Para Repartidor y Admin)
-  async getAvailableDeliveries() {
-    const payments = await prisma.tpagos.findMany({
-      where: {
-        estadoEntrega: { in: ['preparando', 'listo'] },
-        repartidorId: null
-      },
-      orderBy: { fechaRegistro: 'asc' }
+  async orderQueue(courierId, query) {
+    const { skip, take } = require('../shared/http/pagination').parsePagination({ pageSize: 100, ...query });
+    const where = courierId ? { envios: { some: { repartidorId: courierId } } } : pendingOrders;
+    const rows = await prisma.customerOrder.findMany({
+      where, select: orderFields, skip, take, orderBy: { id: courierId ? 'desc' : 'asc' },
     });
-
-    return this.attachPaymentRelations(payments, {
-      includeSales: true,
-      userFields: { id: true, nombre: true, telefono: true, domicilio: true, ciudad: true, estadoDireccion: true, codigoPostal: true, referenciasDomicilio: true, latitud: true, longitud: true }
-    });
+    return rows.filter(row => !courierId || row.envios[0]?.repartidorId === courierId)
+      .map(row => deliveryDetails(row, courierId ? 'courier' : 'staff'));
   }
 
-  async getMyDeliveries(repartidorId) {
-    const payments = await prisma.tpagos.findMany({
-      where: {
-        repartidorId: Number(repartidorId),
-        estadoEntrega: { in: ['enviado', 'entregado'] }
-      },
-      orderBy: { fechaActualizacion: 'desc' }
-    });
-
-    return this.attachPaymentRelations(payments, {
-      includeSales: true,
-      userFields: { id: true, nombre: true, telefono: true, domicilio: true, ciudad: true, estadoDireccion: true, codigoPostal: true, referenciasDomicilio: true, latitud: true, longitud: true }
-    });
+  updateDeliveryStatus(orderId, status, requestIp, actorId, actorRole, confirmation) {
+    return require('./PaymentStateService').updateDelivery({ orderId, status, actorId, actorRole, confirmation });
   }
 
-  async assignDelivery(pagoId, repartidorId) {
-    return require('./PaymentStateService').assignDelivery(pagoId, repartidorId);
+  assignDelivery(orderId, repartidorId, actorId) {
+    return require('./PaymentStateService').assignDelivery(orderId, repartidorId, actorId);
   }
 }
 module.exports = new CommerceService();
