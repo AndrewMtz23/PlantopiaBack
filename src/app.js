@@ -7,8 +7,6 @@ const path = require("path");
 const helmet = require('helmet');
 const { requestContext } = require('./shared/http/requestContext');
 
-// Ya no necesitamos la conexión a MySQL
-// const db = require("./db/connection");
 
 const createUserRoutes = require("./routes/users");
 const createBranchRoutes = require("./routes/branches");
@@ -33,6 +31,7 @@ app.use(requestContext);
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' }, strictTransportSecurity: process.env.NODE_ENV === 'production' ? undefined : false }));
 app.use(cors({ origin: (origin, done) => done(null, Boolean(origin && config.allowedOrigins.includes(origin))), exposedHeaders: ['X-Request-Id'] }));
 app.use(errorContract);
+app.use('/api/payments', require('./routes/gateway'));
 app.use(express.json({ limit: config.bodyLimit }));
 app.use(express.static(publicDirectoryPath));
 app.use('/uploads/tmp', (req, res) => res.status(404).json({ error: 'Recurso no encontrado.' }));
@@ -44,12 +43,11 @@ app.get('/uploads/pending/:name', async (req, res, next) => {
 });
 app.use("/uploads", express.static(uploadsDirectoryPath));
 app.get('/health', (req, res) => res.json({ ok: true }));
-app.get('/ready', async (req, res, next) => {
+app.get('/ready', async (req, res) => {
   const result = await require('../scripts/checkReadiness').checkReadiness();
   res.status(result.ready ? 200 : 503).json({ ok: result.ready });
 });
 
-// Ahora las rutas no necesitan pasarles el objeto 'db' de MySQL
 app.use('/api/v1', require('./routes/v1').v1());
 app.use(require('./routes/v1').legacyCollections());
 app.use("/auth", createAuthRoutes());
