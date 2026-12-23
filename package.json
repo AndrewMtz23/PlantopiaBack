@@ -4,8 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "nodemon index.js",
+    "dev": "nodemon --ext js,mjs,cjs,json,ts,mts index.js",
     "start": "node index.js",
+    "typecheck": "tsc --noEmit",
     "test": "node --test --test-concurrency=1 tests/*.test.js",
     "test:integration": "node --test --test-concurrency=1 tests/*.integration.test.js",
     "db:reconcile": "node scripts/reconcileSequences.js"
@@ -28,6 +29,7 @@
     "multer": "^2.5.0",
     "mysql": "^2.18.1",
     "mysql2": "^3.15.1",
+    "nodemailer": "10.3.1",
     "pg": "^8.20.0",
     "sharp": "0.35.5"
   },
@@ -35,9 +37,18 @@
     "ajv": "8.20.0",
     "nodemon": "3.1.11",
     "prisma": "^7.8.0",
-    "supertest": "^7.3.1"
+    "supertest": "^7.3.1",
+    "typescript": "5.9.3"
   },
   "engines": {
     "node": ">=22.21.0 <23"
+  },
+  "overrides": {
+    "prisma": {
+      "mysql2": "3.27.0"
+    },
+    "@prisma/config@7.10.1": {
+      "effect": "3.22.6"
+    }
   }
 }

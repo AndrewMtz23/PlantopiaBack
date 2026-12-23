@@ -1,11 +1,15 @@
 const { isIP } = require('node:net');
 const invalid = key => { throw new Error(`Invalid configuration: ${key}`); };
 function loadConfig(env = process.env) {
+  require('../modules/logistics/shipping.mts').parseRates(env.DELIVERY_RATES);
   const jwtSecret = env.JWT_SECRET;
   if (typeof jwtSecret !== 'string' || Buffer.byteLength(jwtSecret) < 32) invalid('JWT_SECRET');
   let database;
   try { database = new URL(env.DATABASE_URL); } catch { invalid('DATABASE_URL'); }
   if (!['postgres:', 'postgresql:'].includes(database.protocol) || !database.hostname || database.pathname.length < 2) invalid('DATABASE_URL');
+  for (const [key, max] of [['RESERVATION_MINUTES', 10080], ['RESERVATION_SWEEP_SECONDS', 86400], ['DB_POOL_MAX', 100], ['CHECKOUT_RATE_LIMIT', 1000], ['AUTH_RATE_LIMIT', 1000]]) {
+    if (env[key] !== undefined && (!/^[1-9]\d*$/.test(env[key]) || Number(env[key]) > max)) invalid(key);
+  }
   const port = Number(env.PORT || 3001);
   if (!Number.isInteger(port) || port < 1 || port > 65535) invalid('PORT');
   const origins = env.ALLOWED_ORIGINS || (env.NODE_ENV === 'production' ? '' : 'http://localhost:3000,http://127.0.0.1:3000');
