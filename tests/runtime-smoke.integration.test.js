@@ -26,7 +26,7 @@ test('real HTTP login, checkout, cash collection and cancellation work through t
     const paid = await buy('http-smoke-paid');
     await call(`/pagos/${paid.pagoId}/confirmar-efectivo`, { method: 'POST', token: f.tokens[0], body: {} });
     const cancelled = await buy('http-smoke-cancel');
-    await call(`/pedidos/estado/${cancelled.pagoId}`, { method: 'PUT', token: f.tokens[0], body: { status: 'cancelado' } });
+    await call(`/pedidos/estado/${cancelled.pedidoId}`, { method: 'PUT', token: f.tokens[0], body: { status: 'cancelado' } });
     assert.equal((await prisma.tinventario.findFirst()).cantidad, 4);
   } finally { await shutdownServer(server, prisma); }
   assert.equal(server.listening, false);
