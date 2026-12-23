@@ -6,229 +6,564 @@ datasource db {
   provider = "postgresql"
 }
 
+// ───────────────────────── Enums ─────────────────────────
+
+enum UserRole {
+  ADMINISTRADOR
+  CLIENTE
+  EMPLEADO
+  REPARTIDOR
+}
+
+enum RecordStatus {
+  ACTIVO
+  INACTIVO
+}
+
+enum OrderStatus {
+  PENDIENTE
+  PAGADO
+  PREPARANDO
+  ENVIADO
+  ENTREGADO
+  CANCELADO
+  REEMBOLSADO
+}
+
+enum PaymentMethod {
+  EFECTIVO
+  TARJETA
+  TRANSFERENCIA
+  OTRO
+}
+
+enum PaymentStatus {
+  PENDIENTE
+  AUTORIZADO
+  PAGADO
+  FALLIDO
+  CANCELADO
+  REEMBOLSADO_PARCIAL
+  REEMBOLSADO
+}
+
+enum RefundStatus {
+  PENDIENTE
+  COMPLETADO
+  FALLIDO
+}
+
+enum ShipmentStatus {
+  PREPARANDO
+  EN_CAMINO
+  ENTREGADO
+  FALLIDO
+  DEVUELTO
+  CANCELADO
+}
+
+enum ReservationStatus {
+  ACTIVA
+  CONFIRMADA
+  LIBERADA
+  VENCIDA
+}
+
+enum AuthProvider {
+  GOOGLE
+  APPLE
+}
+
+enum LegalDocument {
+  AVISO_PRIVACIDAD
+  TERMINOS
+}
+
+// ───────────────────────── Usuarios ─────────────────────────
+
+model tusuarios {
+  id              Int          @id @default(autoincrement())
+  estatus         RecordStatus
+  tipo            UserRole
+  nombre          String       @db.VarChar(100)
+  correo          String       @unique @db.VarChar(254) // Siempre en minúsculas y sin espacios
+  clave           String?      @db.VarChar(255) // Hash. Null si solo entra con Google o Apple
+  telefono        String?      @db.VarChar(10)
+  fechaNacimiento DateTime?    @db.Date
+  genero          String?      @db.VarChar(45)
+  fotoPerfil      String?      @db.VarChar(500)
+  tokenVersion    Int          @default(0)
+  emailVerifiedAt DateTime?    @db.Timestamptz(3)
+  anonymizedAt    DateTime?    @db.Timestamptz(3)
+  createdAt       DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @db.Timestamptz(3)
+
+  direcciones             customerAddress[]
+  cuentasVinculadas       authAccount[]
+  aceptacionesLegales     legalAcceptance[]
+  emailVerification       emailVerification?
+  passwordReset           passwordReset?
+  tlista                  tlista[]
+  tpedido                 tpedido[]
+  pedidos                 customerOrder[]
+  pagosCobrados           tpagos[]             @relation("PaymentCollector")
+  reembolsosAutorizados   refund[]             @relation("RefundAuthorizer")
+  entregas                shipment[]           @relation("ShipmentCourier")
+  cambiosPedido           orderStatusHistory[] @relation("OrderStatusActor")
+  movimientosInventario   inventoryMovement[]  @relation("InventoryActor")
+  sucursalesAdministradas tsucursales[]        @relation("BranchManager")
+  logs                    tlogs[]
+
+  @@index([tipo, estatus])
+}
+
+model authAccount {
+  id                Int          @id @default(autoincrement())
+  userId            Int
+  proveedor         AuthProvider
+  providerAccountId String       @db.VarChar(255)
+  createdAt         DateTime     @default(now()) @db.Timestamptz(3)
+  user              tusuarios    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([proveedor, providerAccountId])
+  @@unique([userId, proveedor])
+  @@map("auth_accounts")
+}
+
+model legalAcceptance {
+  id         Int           @id @default(autoincrement())
+  userId     Int
+  documento  LegalDocument
+  version    String        @db.VarChar(30)
+  ip         String?       @db.VarChar(80)
+  aceptadoAt DateTime      @default(now()) @db.Timestamptz(3)
+  user       tusuarios     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, documento, version])
+  @@map("legal_acceptances")
+}
+
+model customerAddress {
+  id                   Int       @id @default(autoincrement())
+  userId               Int
+  etiqueta             String    @db.VarChar(40)
+  nombre               String    @db.VarChar(100)
+  telefono             String    @db.VarChar(10)
+  domicilio            String    @db.VarChar(450)
+  ciudad               String    @db.VarChar(120)
+  estadoDireccion      String    @db.VarChar(120)
+  codigoPostal         String    @db.VarChar(5)
+  referenciasDomicilio String    @default("") @db.VarChar(500)
+  latitud              Decimal?  @db.Decimal(10, 8)
+  longitud             Decimal?  @db.Decimal(11, 8)
+  predeterminada       Boolean   @default(false) // Máximo una por usuario: índice parcial en SQL
+  createdAt            DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime  @updatedAt @db.Timestamptz(3)
+  user                 tusuarios @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("customer_addresses")
+}
+
+model passwordReset {
+  userId       Int       @id
+  tokenHash    String    @unique @db.Char(64)
+  email        String    @db.VarChar(254)
+  tokenVersion Int
+  requestedAt  DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt    DateTime  @db.Timestamptz(3)
+  user         tusuarios @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_resets")
+}
+
+model emailVerification {
+  userId       Int       @id
+  tokenHash    String    @unique @db.Char(64)
+  email        String    @db.VarChar(254)
+  tokenVersion Int
+  requestedAt  DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt    DateTime  @db.Timestamptz(3)
+  user         tusuarios @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("email_verifications")
+}
+
+// ───────────────────────── Catálogo ─────────────────────────
+
 model tcategorias {
-  id          Int      @id @default(autoincrement())
-  nombre      String   @unique(map: "nombre") @db.VarChar(100)
-  slug        String?  @unique(map: "slug") @db.VarChar(100)
-  descripcion String?  @default("") @db.VarChar(255)
-  icon        String?  @db.VarChar(50)
-  color       String?  @db.VarChar(20)
-  isActive    Int      @default(1)
-  createdAt   DateTime @default(now()) @db.Timestamp(0)
+  id          Int          @id @default(autoincrement())
+  nombre      String       @unique @db.VarChar(100)
+  slug        String       @unique @db.VarChar(100)
+  descripcion String       @default("") @db.VarChar(255)
+  icon        String?      @db.VarChar(50)
+  color       String?      @db.VarChar(20)
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @db.Timestamptz(3)
+  productos   tproductos[]
 }
 
-model tinventario {
-  id           Int          @id @default(autoincrement())
-  estatus      Int
-  sucursal     Int
-  proveedor    Int
-  producto     Int
-  cantidad     Int
-  version      Int @default(0)
-  movements    inventoryMovement[]
-  tproductos   tproductos   @relation(fields: [producto], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "producto")
-  tproveedores tproveedores @relation(fields: [proveedor], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "proveedor")
-  tsucursales  tsucursales  @relation(fields: [sucursal], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sucursal")
-  tlista       tlista[]
-  tpedido      tpedido[]
+model tproductos {
+  id           Int                  @id @default(autoincrement())
+  estatus      RecordStatus
+  sku          String               @unique @db.VarChar(64)
+  slug         String               @unique @db.VarChar(180)
+  nombre       String               @db.VarChar(150)
+  detalles     String               @db.Text
+  categoriaId  Int
+  precioCompra Decimal              @db.Decimal(12, 2)
+  precioVenta  Decimal              @db.Decimal(12, 2)
+  createdAt    DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime             @updatedAt @db.Timestamptz(3)
+  categoria    tcategorias          @relation(fields: [categoriaId], references: [id], onDelete: Restrict)
+  imagenes     tproducto_imagenes[]
+  tinventario  tinventario[]
+  tventas      tventas[]
 
-  @@index([producto], map: "producto_idx")
-  @@unique([producto, sucursal])
-  @@index([proveedor], map: "proveedor_idx")
-  @@index([sucursal], map: "sucursal_idx")
-}
-
-model inventoryMovement {
-  id Int @id @default(autoincrement())
-  inventoryId Int
-  inventory tinventario @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
-  before Int
-  after Int
-  delta Int
-  reason String @db.VarChar(250)
-  actorId Int?
-  sourceType String @db.VarChar(30)
-  sourceId Int?
-  createdAt DateTime @default(now()) @db.Timestamp(3)
-
-  @@unique([inventoryId, sourceType, sourceId])
-  @@map("inventory_movements")
-}
-
-model tlista {
-  id          Int         @id @default(autoincrement())
-  inventario  Int
-  usuario     Int
-  tinventario tinventario @relation(fields: [inventario], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "idInventario")
-  tusuarios   tusuarios   @relation(fields: [usuario], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "idUsuario")
-
-  @@unique([usuario, inventario], map: "uniq_tlista_usuario_inventario")
-  @@index([inventario], map: "idInventario_idx")
-  @@index([usuario], map: "idUsuario_idx")
-}
-
-model tlogs {
-  id            Int      @id @default(autoincrement())
-  usuario       Int?
-  modulo        String   @db.VarChar(60)
-  accion        String   @db.VarChar(80)
-  descripcion   String   @db.VarChar(255)
-  entidad       String?  @db.VarChar(60)
-  entidadId     Int?
-  nivel         String   @default("info") @db.VarChar(20)
-  ip            String?  @db.VarChar(80)
-  metadata      Json?
-  fechaRegistro DateTime @default(now()) @db.Timestamp(0)
-
-  @@index([entidad], map: "idx_tlogs_entidad")
-  @@index([fechaRegistro], map: "idx_tlogs_fecha")
-  @@index([modulo], map: "idx_tlogs_modulo")
-  @@index([usuario], map: "idx_tlogs_usuario")
-}
-
-model tpagos {
-  idempotencyKey       String?    @db.VarChar(120)
-  requestHash          String?    @db.VarChar(64)
-  cobradoPor           Int?
-  fechaCobro           DateTime?
-  tusuarios            tusuarios  @relation("PaymentOwner", fields: [usuario], references: [id])
-  repartidor           tusuarios? @relation("PaymentCourier", fields: [repartidorId], references: [id])
-  tventas              tventas[]
-  id                   Int        @id @default(autoincrement())
-  usuario              Int
-  metodo               String     @default("efectivo") @db.VarChar(40)
-  estado               String     @default("pendiente") @db.VarChar(30)
-  referencia           String?    @db.VarChar(120)
-  subtotal             Decimal    @default(0.00) @db.Decimal(12, 2)
-  iva                  Decimal    @default(0.00) @db.Decimal(12, 2)
-  envio                Decimal    @default(0.00) @db.Decimal(12, 2)
-  total                Decimal    @default(0.00) @db.Decimal(12, 2)
-  proveedor            String?    @db.VarChar(60)
-  direccionEntrega     Json?
-  estadoEntrega        String     @default("preparando") @db.VarChar(30)
-  fechaEstimadaEntrega DateTime?  @db.Date
-  guiaEntrega          String?    @db.VarChar(120)
-  notasEntrega         String?    @db.VarChar(500)
-  repartidorId         Int? // ID del usuario tipo 4 (Repartidor)
-  metadata             Json?
-  fechaRegistro        DateTime   @default(now()) @db.Timestamp(0)
-  fechaActualizacion   DateTime   @default(now()) @updatedAt @db.Timestamp(0)
-
-  @@unique([usuario, idempotencyKey])
-  @@index([estado], map: "idx_tpagos_estado")
-  @@index([metodo], map: "idx_tpagos_metodo")
-  @@index([usuario], map: "idx_tpagos_usuario")
-}
-
-model tpedido {
-  id          Int         @id @default(autoincrement())
-  inventario  Int
-  usuario     Int
-  cantidad    Int
-  subtotal    Decimal     @db.Decimal(12, 2)
-  tinventario tinventario @relation(fields: [inventario], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "inventario")
-  tusuarios   tusuarios   @relation(fields: [usuario], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "usuario")
-
-  @@unique([usuario, inventario])
-  @@index([inventario], map: "inventario_idx")
-  @@index([usuario], map: "usuario_idx")
+  @@index([categoriaId, estatus])
 }
 
 model tproducto_imagenes {
-  tproductos     tproductos @relation(fields: [producto], references: [id])
   id             Int        @id @default(autoincrement())
   producto       Int
   ruta           String     @db.VarChar(500)
   nombreOriginal String?    @db.VarChar(255)
-  esPrincipal    Int        @default(0) @db.SmallInt
+  textoAlt       String?    @db.VarChar(255)
+  esPrincipal    Boolean    @default(false) // Máximo una por producto: índice parcial en SQL
   orden          Int        @default(0)
-  fechaRegistro  DateTime   @default(now()) @db.Timestamp(0)
+  createdAt      DateTime   @default(now()) @db.Timestamptz(3)
+  tproductos     tproductos @relation(fields: [producto], references: [id], onDelete: Cascade)
 
-  @@index([orden], map: "idx_tproducto_imagenes_orden")
-  @@index([producto], map: "idx_tproducto_imagenes_producto")
-}
-
-model tproductos {
-  imagenes     tproducto_imagenes[]
-  id           Int                  @id @default(autoincrement())
-  estatus      Int
-  nombre       String               @db.VarChar(45)
-  detalles     String               @db.VarChar(450)
-  categoria    String               @db.VarChar(45)
-  precioCompra Decimal              @db.Decimal(12, 2)
-  precioVenta  Decimal              @db.Decimal(12, 2)
-  imagen       String               @db.VarChar(450)
-  imagenUrl    String?              @db.VarChar(500)
-  tinventario  tinventario[]
-  tventas      tventas[]
+  @@index([producto, orden])
 }
 
 model tproveedores {
   id            Int           @id @default(autoincrement())
-  estatus       Int
-  marca         String        @db.VarChar(45)
-  representante String        @db.VarChar(45)
+  estatus       RecordStatus
+  marca         String        @db.VarChar(100)
+  representante String        @db.VarChar(100)
   telefono      String        @db.VarChar(10)
-  correo        String        @db.VarChar(45)
+  correo        String        @db.VarChar(254)
   direccion     String        @db.VarChar(450)
-  fechaContrato String        @db.VarChar(10)
+  fechaContrato DateTime?     @db.Date
+  createdAt     DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @db.Timestamptz(3)
   tinventario   tinventario[]
 }
 
 model tsucursales {
   id          Int           @id @default(autoincrement())
-  estatus     Int
-  gerente     Int
-  nombre      String        @db.VarChar(45)
+  estatus     RecordStatus
+  gerenteId   Int?
+  nombre      String        @db.VarChar(100)
   telefono    String        @db.VarChar(10)
   direccion   String        @db.VarChar(450)
   latitud     Decimal?      @db.Decimal(10, 8)
   longitud    Decimal?      @db.Decimal(11, 8)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @db.Timestamptz(3)
+  gerente     tusuarios?    @relation("BranchManager", fields: [gerenteId], references: [id], onDelete: SetNull)
   tinventario tinventario[]
+  tventas     tventas[]
+
+  @@index([gerenteId])
 }
 
-model tusuarios {
-  pagos                tpagos[]  @relation("PaymentOwner")
-  entregas             tpagos[]  @relation("PaymentCourier")
-  tokenVersion         Int       @default(0)
-  id                   Int       @id @default(autoincrement())
-  estatus              Int
-  tipo                 Int
-  clave                String    @db.VarChar(255)
-  nombre               String    @db.VarChar(45)
-  fechaNacimiento      String    @db.VarChar(10)
-  genero               String    @db.VarChar(45)
-  telefono             String    @db.VarChar(10)
-  correo               String    @unique @db.VarChar(254)
-  domicilio            String    @db.VarChar(450)
-  ciudad               String?   @db.VarChar(120)
-  estadoDireccion      String?   @db.VarChar(120)
-  codigoPostal         String?   @db.VarChar(10)
-  referenciasDomicilio String?   @db.VarChar(500)
-  latitud              Decimal?  @db.Decimal(10, 8)
-  longitud             Decimal?  @db.Decimal(11, 8)
-  fotoPerfil           String?   @db.VarChar(500)
-  tlista               tlista[]
-  tpedido              tpedido[]
-  tventas              tventas[]
+// ───────────────────────── Inventario ─────────────────────────
+
+// Disponible para vender = cantidad - reservado
+model tinventario {
+  id           Int                    @id @default(autoincrement())
+  estatus      RecordStatus
+  sucursal     Int
+  proveedor    Int
+  producto     Int
+  cantidad     Int                    @default(0)
+  reservado    Int                    @default(0)
+  version      Int                    @default(0)
+  createdAt    DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime               @updatedAt @db.Timestamptz(3)
+  tproductos   tproductos             @relation(fields: [producto], references: [id], onDelete: Restrict)
+  tproveedores tproveedores           @relation(fields: [proveedor], references: [id], onDelete: Restrict)
+  tsucursales  tsucursales            @relation(fields: [sucursal], references: [id], onDelete: Restrict)
+  movements    inventoryMovement[]
+  reservas     inventoryReservation[]
+  tlista       tlista[]
+  tpedido      tpedido[]
+  tventas      tventas[]
+
+  @@unique([producto, sucursal])
+  @@index([proveedor])
+  @@index([sucursal])
 }
 
+model inventoryMovement {
+  id          Int         @id @default(autoincrement())
+  inventoryId Int
+  before      Int
+  after       Int
+  delta       Int
+  reason      String      @db.VarChar(250)
+  actorId     Int?
+  sourceType  String      @db.VarChar(30)
+  sourceId    Int?
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  inventory   tinventario @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
+  actor       tusuarios?  @relation("InventoryActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@unique([inventoryId, sourceType, sourceId])
+  @@index([inventoryId, createdAt])
+  @@index([actorId])
+  @@map("inventory_movements")
+}
+
+model inventoryReservation {
+  id          Int               @id @default(autoincrement())
+  inventoryId Int
+  orderId     Int
+  cantidad    Int
+  estado      ReservationStatus @default(ACTIVA)
+  expiresAt   DateTime          @db.Timestamptz(3)
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime          @updatedAt @db.Timestamptz(3)
+  inventory   tinventario       @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
+  order       customerOrder     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@unique([orderId, inventoryId])
+  @@index([inventoryId])
+  @@index([estado, expiresAt])
+  @@map("inventory_reservations")
+}
+
+// ───────────────────────── Favoritos y carrito ─────────────────────────
+
+model tlista {
+  id          Int         @id @default(autoincrement())
+  inventario  Int
+  usuario     Int
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  tinventario tinventario @relation(fields: [inventario], references: [id], onDelete: Cascade)
+  tusuarios   tusuarios   @relation(fields: [usuario], references: [id], onDelete: Cascade)
+
+  @@unique([usuario, inventario])
+  @@index([inventario])
+}
+
+// Renglón del CARRITO. El pedido confirmado vive en customerOrder.
+model tpedido {
+  id          Int         @id @default(autoincrement())
+  inventario  Int
+  usuario     Int
+  cantidad    Int
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime    @updatedAt @db.Timestamptz(3)
+  tinventario tinventario @relation(fields: [inventario], references: [id], onDelete: Cascade)
+  tusuarios   tusuarios   @relation(fields: [usuario], references: [id], onDelete: Cascade)
+
+  @@unique([usuario, inventario])
+  @@index([inventario])
+}
+
+// ───────────────────────── Pedidos ─────────────────────────
+
+model customerOrder {
+  id             Int                    @id @default(autoincrement())
+  folio          String                 @unique @db.VarChar(30)
+  userId         Int
+  estado         OrderStatus            @default(PENDIENTE)
+  moneda         String                 @default("MXN") @db.Char(3)
+  subtotal       Decimal                @db.Decimal(12, 2)
+  descuento      Decimal                @default(0) @db.Decimal(12, 2)
+  iva            Decimal                @default(0) @db.Decimal(12, 2)
+  envio          Decimal                @default(0) @db.Decimal(12, 2)
+  total          Decimal                @db.Decimal(12, 2)
+  direccionEnvio Json // Copia de la dirección al momento de comprar
+  notas          String?                @db.VarChar(500)
+  idempotencyKey String                 @db.VarChar(120)
+  requestHash    String                 @db.Char(64)
+  createdAt      DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime               @updatedAt @db.Timestamptz(3)
+  user           tusuarios              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  renglones      tventas[]
+  pagos          tpagos[]
+  envios         shipment[]
+  reservas       inventoryReservation[]
+  historial      orderStatusHistory[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, createdAt])
+  @@index([estado, createdAt])
+  @@map("orders")
+}
+
+// Renglón de un pedido. Precio, costo, nombre y SKU son copias: no cambian con el catálogo.
 model tventas {
-  inventario     Int?
-  sucursal       Int?
-  precioUnitario Decimal?   @db.Decimal(12, 2)
-  costoUnitario  Decimal?   @db.Decimal(12, 2)
-  tpagos         tpagos?    @relation(fields: [pago], references: [id])
-  id             Int        @id @default(autoincrement())
-  usuario        Int
-  pago           Int?
+  id             Int            @id @default(autoincrement())
+  pedidoId       Int
   producto       Int
+  inventario     Int
+  sucursal       Int
+  nombreProducto String         @db.VarChar(150)
+  sku            String         @db.VarChar(64)
   cantidad       Int
-  total          Decimal    @db.Decimal(12, 2)
-  fechaRegistro  DateTime?  @default(now()) @db.Timestamp(0)
-  tusuarios      tusuarios  @relation(fields: [usuario], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "idCliente")
-  tproductos     tproductos @relation(fields: [producto], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_idProducto")
+  precioUnitario Decimal        @db.Decimal(12, 2)
+  costoUnitario  Decimal        @db.Decimal(12, 2)
+  descuento      Decimal        @default(0) @db.Decimal(12, 2)
+  total          Decimal        @db.Decimal(12, 2)
+  createdAt      DateTime       @default(now()) @db.Timestamptz(3)
+  pedido         customerOrder  @relation(fields: [pedidoId], references: [id], onDelete: Restrict)
+  tproductos     tproductos     @relation(fields: [producto], references: [id], onDelete: Restrict)
+  tinventario    tinventario    @relation(fields: [inventario], references: [id], onDelete: Restrict)
+  tsucursales    tsucursales    @relation(fields: [sucursal], references: [id], onDelete: Restrict)
+  enviados       shipmentItem[]
 
-  @@index([producto], map: "idProducto")
-  @@index([usuario], map: "id_usuario_idx")
+  @@unique([pedidoId, inventario])
+  @@index([producto, createdAt])
+  @@index([inventario])
+  @@index([sucursal, createdAt])
+}
+
+model orderStatusHistory {
+  id             Int           @id @default(autoincrement())
+  orderId        Int
+  estadoAnterior OrderStatus?
+  estadoNuevo    OrderStatus
+  actorId        Int? // Null = sistema
+  nota           String?       @db.VarChar(500)
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+  order          customerOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  actor          tusuarios?    @relation("OrderStatusActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([orderId, createdAt])
+  @@index([actorId])
+  @@map("order_status_history")
+}
+
+// ───────────────────────── Pagos ─────────────────────────
+
+// Un intento de cobro. Un pedido puede tener varios.
+model tpagos {
+  id             Int            @id @default(autoincrement())
+  pedidoId       Int
+  metodo         PaymentMethod
+  estado         PaymentStatus  @default(PENDIENTE)
+  monto          Decimal        @db.Decimal(12, 2)
+  moneda         String         @default("MXN") @db.Char(3)
+  proveedor      String?        @db.VarChar(60) // Pasarela. Null en efectivo
+  referencia     String?        @db.VarChar(160) // Id del cobro en la pasarela
+  idempotencyKey String         @unique @db.VarChar(120)
+  cobradoPorId   Int?
+  fechaCobro     DateTime?      @db.Timestamptz(3)
+  metadata       Json? // Nunca datos de tarjeta
+  createdAt      DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @db.Timestamptz(3)
+  pedido         customerOrder  @relation(fields: [pedidoId], references: [id], onDelete: Restrict)
+  cobradoPor     tusuarios?     @relation("PaymentCollector", fields: [cobradoPorId], references: [id], onDelete: SetNull)
+  reembolsos     refund[]
+  eventos        paymentEvent[]
+
+  @@unique([proveedor, referencia])
+  @@index([pedidoId])
+  @@index([estado, createdAt])
+  @@index([cobradoPorId])
+}
+
+// Avisos (webhooks) de la pasarela
+model paymentEvent {
+  id          Int       @id @default(autoincrement())
+  proveedor   String    @db.VarChar(60)
+  eventId     String    @db.VarChar(160)
+  tipo        String    @db.VarChar(100)
+  pagoId      Int?
+  payload     Json
+  intentos    Int       @default(0)
+  ultimoError String?   @db.VarChar(500)
+  receivedAt  DateTime  @default(now()) @db.Timestamptz(3)
+  processedAt DateTime? @db.Timestamptz(3)
+  pago        tpagos?   @relation(fields: [pagoId], references: [id], onDelete: SetNull)
+
+  @@unique([proveedor, eventId])
+  @@index([pagoId])
+  @@index([processedAt, receivedAt])
+  @@map("payment_events")
+}
+
+model refund {
+  id              Int          @id @default(autoincrement())
+  pagoId          Int
+  monto           Decimal      @db.Decimal(12, 2)
+  motivo          String       @db.VarChar(500)
+  estado          RefundStatus @default(PENDIENTE)
+  referencia      String?      @db.VarChar(160)
+  idempotencyKey  String       @unique @db.VarChar(120)
+  autorizadoPorId Int?
+  createdAt       DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @db.Timestamptz(3)
+  pago            tpagos       @relation(fields: [pagoId], references: [id], onDelete: Restrict)
+  autorizadoPor   tusuarios?   @relation("RefundAuthorizer", fields: [autorizadoPorId], references: [id], onDelete: SetNull)
+
+  @@unique([pagoId, referencia])
+  @@index([autorizadoPorId])
+  @@map("refunds")
+}
+
+// ───────────────────────── Envíos ─────────────────────────
+
+model shipment {
+  id            Int            @id @default(autoincrement())
+  pedidoId      Int
+  estado        ShipmentStatus @default(PREPARANDO)
+  repartidorId  Int?
+  paqueteria    String?        @db.VarChar(80)
+  guia          String?        @db.VarChar(120)
+  fechaEstimada DateTime?      @db.Date
+  enviadoAt     DateTime?      @db.Timestamptz(3)
+  entregadoAt   DateTime?      @db.Timestamptz(3)
+  notas         String?        @db.VarChar(500)
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @db.Timestamptz(3)
+  pedido        customerOrder  @relation(fields: [pedidoId], references: [id], onDelete: Restrict)
+  repartidor    tusuarios?     @relation("ShipmentCourier", fields: [repartidorId], references: [id], onDelete: SetNull)
+  renglones     shipmentItem[]
+
+  @@index([pedidoId])
+  @@index([repartidorId, estado])
+  @@index([estado, createdAt])
+  @@map("shipments")
+}
+
+model shipmentItem {
+  id         Int      @id @default(autoincrement())
+  shipmentId Int
+  ventaId    Int
+  cantidad   Int
+  shipment   shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  venta      tventas  @relation(fields: [ventaId], references: [id], onDelete: Restrict)
+
+  @@unique([shipmentId, ventaId])
+  @@index([ventaId])
+  @@map("shipment_items")
+}
+
+// ───────────────────────── Auditoría ─────────────────────────
+
+model tlogs {
+  id            Int        @id @default(autoincrement())
+  usuario       Int?
+  modulo        String     @db.VarChar(60)
+  accion        String     @db.VarChar(80)
+  descripcion   String     @db.VarChar(255)
+  entidad       String?    @db.VarChar(60)
+  entidadId     Int?
+  nivel         String     @default("info") @db.VarChar(20)
+  ip            String?    @db.VarChar(80)
+  metadata      Json?
+  fechaRegistro DateTime   @default(now()) @db.Timestamptz(3)
+  tusuarios     tusuarios? @relation(fields: [usuario], references: [id], onDelete: SetNull)
+
+  @@index([entidad, entidadId])
+  @@index([fechaRegistro])
+  @@index([modulo])
+  @@index([usuario])
 }

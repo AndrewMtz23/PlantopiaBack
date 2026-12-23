@@ -1,0 +1,8 @@
+CREATE TABLE "password_resets" (
+  "userId" INTEGER PRIMARY KEY REFERENCES "tusuarios"("id") ON DELETE CASCADE,
+  "tokenHash" CHAR(64) NOT NULL UNIQUE,
+  "email" VARCHAR(254) NOT NULL,
+  "tokenVersion" INTEGER NOT NULL,
+  "requestedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "expiresAt" TIMESTAMP(3) NOT NULL
+);
