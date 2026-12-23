@@ -2,11 +2,11 @@ const express = require('express');
 const { authenticateToken, requireAdmin } = require('../middleware/auth');
 const BranchController = require('../controllers/BranchController');
 
-const createBranchRoutes = (db) => {
+const createBranchRoutes = () => {
   const router = express.Router();
 
   router.post('/crearSucursal', authenticateToken, requireAdmin, BranchController.createBranch);
-  router.get('/verSucursal', BranchController.getAllBranches);
+  router.get('/verSucursal', BranchController.getPublicBranches);
   router.get('/verSucursales', authenticateToken, requireAdmin, BranchController.getAllBranches);
   router.get('/sucursalesPublicas', BranchController.getPublicBranches);
   router.get('/verGerente', authenticateToken, requireAdmin, BranchController.getManagers);

@@ -2,72 +2,65 @@ const CategoryService = require('../services/CategoryService');
 const { getRequestIp } = require('../utils/activityLog');
 
 class CategoryController {
-  async createCategory(req, res) {
+  async createCategory(req, res, next) {
     try {
       const requestIp = getRequestIp(req);
       const adminId = Number(req.auth?.idUsuario);
       const category = await CategoryService.createCategory(req.body, requestIp, adminId);
       res.status(201).json(category);
     } catch (error) {
-      require('../infrastructure/logging/logger').writeTechnicalLog({ level: 'error', event: 'operation_failed' });
-      res.status(400).json({ error: error.message });
+      return next(error);
     }
   }
 
-  async getAllCategories(req, res) {
+  async getAllCategories(req, res, next) {
     try {
-      const includeInactive = req.query.all === 'true';
-      const categories = await CategoryService.getAllCategories(includeInactive);
+      const categories = await CategoryService.getAllCategories(req.query);
       res.json(categories);
     } catch (error) {
-      require('../infrastructure/logging/logger').writeTechnicalLog({ level: 'error', event: 'operation_failed' });
-      res.status(500).json({ error: 'Error al obtener categorías' });
+      return next(error);
     }
   }
 
-  async getCategoryById(req, res) {
+  async getCategoryById(req, res, next) {
     try {
       const category = await CategoryService.getCategoryById(req.params.id);
       res.json(category);
     } catch (error) {
-      require('../infrastructure/logging/logger').writeTechnicalLog({ level: 'error', event: 'operation_failed' });
-      res.status(404).json({ error: error.message });
+      return next(error);
     }
   }
 
-  async updateCategory(req, res) {
+  async updateCategory(req, res, next) {
     try {
       const requestIp = getRequestIp(req);
       const adminId = Number(req.auth?.idUsuario);
       const updated = await CategoryService.updateCategory(req.params.id, req.body, requestIp, adminId);
       res.json(updated);
     } catch (error) {
-      require('../infrastructure/logging/logger').writeTechnicalLog({ level: 'error', event: 'operation_failed' });
-      res.status(400).json({ error: error.message });
+      return next(error);
     }
   }
 
-  async updateLegacyCategory(req, res) {
+  async updateLegacyCategory(req, res, next) {
     try {
       const requestIp = getRequestIp(req);
       const adminId = Number(req.auth?.idUsuario);
       const updated = await CategoryService.updateCategory(req.body.id, req.body, requestIp, adminId);
       res.json(updated);
     } catch (error) {
-      require('../infrastructure/logging/logger').writeTechnicalLog({ level: 'error', event: 'operation_failed' });
-      res.status(400).json({ error: error.message });
+      return next(error);
     }
   }
 
-  async deleteCategory(req, res) {
+  async deleteCategory(req, res, next) {
     try {
       const requestIp = getRequestIp(req);
       const adminId = Number(req.auth?.idUsuario);
       await CategoryService.deleteCategory(req.params.id, requestIp, adminId);
-      res.json({ message: 'Categoría desactivada correctamente' });
+      res.json({ message: 'Categorï¿½a desactivada correctamente' });
     } catch (error) {
-      require('../infrastructure/logging/logger').writeTechnicalLog({ level: 'error', event: 'operation_failed' });
-      res.status(400).json({ error: error.message });
+      return next(error);
     }
   }
 }

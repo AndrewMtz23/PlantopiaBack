@@ -1,147 +1,43 @@
 const CategoryRepository = require('../repositories/CategoryRepository');
 const { writeActivityLog } = require('../utils/activityLog');
+const { id } = require('../shared/http/validate');
+const { categoryData } = require('../modules/catalog/productSchemas');
+const { directory } = require('../modules/catalog/directory');
+const AppError = require('../utils/AppError');
+
+const select = { id: true, nombre: true, slug: true, descripcion: true, color: true, icon: true, isActive: true };
+
+async function save(categoryId, data, actorId, action) {
+  const category = categoryId === null ? await CategoryRepository.create(data)
+    : await CategoryRepository.update(id(categoryId), data);
+  await writeActivityLog(null, {
+    usuario: actorId, modulo: 'categorias', accion: action, descripcion: action,
+    entidad: 'tcategorias', entidadId: category.id,
+  });
+  return category;
+}
 
 class CategoryService {
-  /**
-   * Genera un slug a partir de un nombre
-   */
-  generateSlug(name) {
-    return name
-      .toLowerCase()
-      .trim()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '') // Elimina acentos
-      .replace(/[^a-z0-9 -]/g, '')     // Elimina caracteres especiales
-      .replace(/\s+/g, '-')           // Reemplaza espacios por guiones
-      .replace(/-+/g, '-');           // Elimina guiones duplicados
+  createCategory(payload, requestIp, actorId) {
+    return save(null, categoryData(payload, true), actorId, 'crear_categoria');
   }
 
-  async createCategory(payload, requestIp, adminId) {
-    const { nombre, descripcion, icon, color } = payload;
-
-    if (!nombre) throw new Error('El nombre de la categoría es obligatorio.');
-
-    const slug = this.generateSlug(nombre);
-
-    // Verificar si ya existe el nombre o el slug
-    const existingName = await CategoryRepository.findOne({ where: { nombre } });
-    if (existingName) throw new Error('Ya existe una categoría con ese nombre.');
-
-    const existingSlug = await CategoryRepository.findBySlug(slug);
-    if (existingSlug) throw new Error('Ya existe una categoría con un nombre que genera el mismo slug.');
-
-    const category = await CategoryRepository.create({
-      nombre,
-      slug,
-      descripcion: descripcion || '',
-      icon: icon || null,
-      color: color || null,
-      isActive: 1
-    });
-
-    await writeActivityLog(null, {
-      usuario: adminId,
-      modulo: "categorias",
-      accion: "crear_categoria",
-      descripcion: `Se creó la categoría ${nombre}.`,
-      entidad: "tcategorias",
-      entidadId: category.id,
-      nivel: "info",
-      ip: requestIp,
-      metadata: { slug, icon, color },
-    });
-
-    return category;
+  getAllCategories(query) {
+    return directory(CategoryRepository.model, query, { where: { isActive: true }, select });
   }
 
-  async getAllCategories(includeInactive = false) {
-    if (includeInactive) {
-      return await CategoryRepository.findAll({ orderBy: { nombre: 'asc' } });
-    }
-    return await CategoryRepository.findAllActive();
+  async getCategoryById(categoryId) {
+    const row = await CategoryRepository.findOne({ where: { id: id(categoryId), isActive: true }, select });
+    if (!row) throw new AppError(404, 'NOT_FOUND', 'Categoría no encontrada.');
+    return row;
   }
 
-  async getCategoryById(id) {
-    const categoryId = Number(id);
-    if (!Number.isInteger(categoryId) || categoryId <= 0) {
-      throw new Error('Id de categoria invalido.');
-    }
-
-    const category = await CategoryRepository.findById(categoryId);
-    if (!category) throw new Error('Categoría no encontrada.');
-    return category;
+  updateCategory(categoryId, payload, requestIp, actorId) {
+    return save(id(categoryId), categoryData(payload), actorId, 'actualizar_categoria');
   }
 
-  async updateCategory(id, payload, requestIp, adminId) {
-    const { nombre, descripcion, icon, color, isActive } = payload;
-    const categoryId = Number(id);
-    if (!Number.isInteger(categoryId) || categoryId <= 0) {
-      throw new Error('Id de categoria invalido.');
-    }
-
-    const existing = await CategoryRepository.findById(categoryId);
-    if (!existing) throw new Error('Categoría no encontrada.');
-
-    const updateData = {};
-    if (nombre !== undefined && nombre !== existing.nombre) {
-      updateData.nombre = nombre;
-      updateData.slug = this.generateSlug(nombre);
-      
-      // Verificar unicidad del nuevo nombre/slug
-      const duplicate = await CategoryRepository.findOne({ 
-        where: { 
-          OR: [{ nombre }, { slug: updateData.slug }],
-          id: { not: categoryId }
-        } 
-      });
-      if (duplicate) throw new Error('El nombre ya está en uso por otra categoría.');
-    }
-
-    if (descripcion !== undefined) updateData.descripcion = descripcion;
-    if (icon !== undefined) updateData.icon = icon;
-    if (color !== undefined) updateData.color = color;
-    if (isActive !== undefined) updateData.isActive = Number(isActive);
-
-    const updated = await CategoryRepository.update(categoryId, updateData);
-
-    await writeActivityLog(null, {
-      usuario: adminId,
-      modulo: "categorias",
-      accion: "actualizar_categoria",
-      descripcion: `Se actualizó la categoría ${existing.nombre}.`,
-      entidad: "tcategorias",
-      entidadId: categoryId,
-      nivel: "info",
-      ip: requestIp,
-      metadata: { antes: existing, despues: updated },
-    });
-
-    return updated;
-  }
-
-  async deleteCategory(id, requestIp, adminId) {
-    const categoryId = Number(id);
-    if (!Number.isInteger(categoryId) || categoryId <= 0) {
-      throw new Error('Id de categoria invalido.');
-    }
-    const existing = await CategoryRepository.findById(categoryId);
-    if (!existing) throw new Error('Categoría no encontrada.');
-
-    // En lugar de borrar físicamente, desactivamos (Soft Delete)
-    await CategoryRepository.update(categoryId, { isActive: 0 });
-
-    await writeActivityLog(null, {
-      usuario: adminId,
-      modulo: "categorias",
-      accion: "desactivar_categoria",
-      descripcion: `Se desactivó la categoría ${existing.nombre}.`,
-      entidad: "tcategorias",
-      entidadId: categoryId,
-      nivel: "warning",
-      ip: requestIp,
-    });
-
-    return true;
+  deleteCategory(categoryId, requestIp, actorId) {
+    return save(id(categoryId), { isActive: false }, actorId, 'desactivar_categoria');
   }
 }
 

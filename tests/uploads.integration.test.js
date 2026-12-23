@@ -82,7 +82,7 @@ test('standalone uploads expire unless a product successfully attaches them', as
   const original = response.body.imagePath;
   const media = path.join(process.env.UPLOADS_PATH, 'media');
   const before = (await fs.readdir(media).catch(() => [])).sort();
-  await assert.rejects(withProductImages({ imagen: original }, async () => { throw new Error('database failed'); }));
+  await assert.rejects(withProductImages({ rutaPrincipal: original }, async () => { throw new Error('database failed'); }));
   assert.deepEqual((await fs.readdir(media)).sort(), before);
   const file = pendingPath(original);
   const expired = new Date(Date.now() - 2 * 60 * 60 * 1000);
@@ -91,9 +91,21 @@ test('standalone uploads expire unless a product successfully attaches them', as
   assert.equal(await fs.stat(file).then(() => true, () => false), false);
   assert.equal((await request(app).get(original)).status, 404);
   const accepted = await upload().attach('image', png, 'saved.png');
-  const product = await request(app).post('/crearProducto').set('Authorization', `Bearer ${f.tokens[0]}`).send({ nombre: 'Saved image', categoria: 'Test', precioCompra: '10.00', precioVenta: '20.00', imagen: accepted.body.imagePath });
+  const product = await request(app).post('/crearProducto').set('Authorization', `Bearer ${f.tokens[0]}`).send({ nombre: 'Saved image', categoriaId: f.product.categoriaId, precioCompra: '10.00', precioVenta: '20.00', rutaPrincipal: accepted.body.imagePath });
   assert.equal(product.status, 201);
-  assert.match(product.body.imagen, /^\/uploads\/media\/product-/);
-  assert.equal((await request(app).get(product.body.imagen)).status, 200);
+  assert.equal(product.body.imagenes[0].esPrincipal, true);
+  assert.match(product.body.imagenes[0].ruta, /^\/uploads\/media\/product-/);
+  assert.equal((await request(app).get(product.body.imagenes[0].ruta)).status, 200);
   assert.equal((await request(app).get(accepted.body.imagePath)).status, 404);
+});
+test('adding galleries preserves the primary image and consecutive display order', async () => {
+  const png = await require('sharp')({ create: { width: 2, height: 2, channels: 3, background: '#228833' } }).png().toBuffer();
+  const token = `Bearer ${f.tokens[0]}`;
+  const add = () => request(app).post(`/productoImagenes/${f.product.id}`).set('Authorization', token).attach('imagenes', png, 'good.png').expect(200);
+  await Promise.all([add(), add()]);
+  const detail = await request(app).get(`/productoDetalle/${f.inventory.id}`).expect(200);
+  assert.deepEqual(detail.body.imagenes.map(image => [image.esPrincipal, image.orden]), [[true, 0], [false, 1]]);
+  const edit = await request(app).put('/editarProducto').set('Authorization', token).send({ id: f.product.id, rutaPrincipal: '' }).expect(200);
+  assert.equal(edit.body.imagenes[0].ruta, detail.body.imagenes[1].ruta);
+  assert.equal(edit.body.imagenes[0].esPrincipal, true);
 });
