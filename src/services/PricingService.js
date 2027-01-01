@@ -15,6 +15,7 @@ function money(value) {
 }
 function calculateTotals(items, { taxRate = '0.16', shipping = '50.00' } = {}) {
   const subtotal = money(items.reduce((sum, item) => sum.plus(money(item.unitPrice).times(quantity(item.quantity))), new Decimal(0))).toDecimalPlaces(2);
+  // Plantopia prices exclude IVA. Apply 16% to merchandise before adding shipping.
   const iva = money(subtotal.times(money(taxRate))).toDecimalPlaces(2);
   const envio = money(shipping).toDecimalPlaces(2);
   const total = money(subtotal.plus(iva).plus(envio));

@@ -1,6 +1,11 @@
 const { normalizeRow, compareRows } = require('./migrationData');
 const { Prisma } = require('@prisma/client');
-const TABLES = ['tusuarios', 'tproveedores', 'tsucursales', 'tcategorias', 'tproductos', 'tinventario', 'tpagos', 'tpedido', 'tlista', 'tventas', 'tproducto_imagenes', 'tlogs'];
+const TABLES = [
+  'tusuarios', 'tproveedores', 'tsucursales', 'tcategorias', 'tproductos', 'tinventario',
+  'authAccount', 'legalAcceptance', 'customerAddress', 'customerOrder', 'tpagos', 'tpedido',
+  'tlista', 'tventas', 'tproducto_imagenes', 'inventoryMovement', 'inventoryReservation',
+  'orderStatusHistory', 'paymentEvent', 'refund', 'shipment', 'shipmentItem', 'tlogs',
+];
 async function importSnapshot(prisma, snapshot, { verifyOnly = false } = {}) {
   const report = { ok: false, tables: [], errors: [] };
   try {
@@ -10,7 +15,7 @@ async function importSnapshot(prisma, snapshot, { verifyOnly = false } = {}) {
         const source = snapshot[table];
         const data = source.map(row => {
           const result = normalizeRow(table, row);
-          for (const key of ['metadata', 'direccionEntrega']) if (key in result && result[key] === null) result[key] = Prisma.DbNull;
+          for (const key of ['metadata']) if (key in result && result[key] === null) result[key] = Prisma.DbNull;
           return result;
         });
         if (!verifyOnly && data.length) await tx[table].createMany({ data, skipDuplicates: true });

@@ -1,37 +1,66 @@
 const { object, text, id, invalid } = require('../../shared/http/validate');
-const profileFields = ['nombre', 'fechaNacimiento', 'genero', 'telefono', 'correo', 'domicilio', 'ciudad', 'estadoDireccion', 'codigoPostal', 'referenciasDomicilio', 'latitud', 'longitud'];
+const { normalizePhone } = require('./phone.mts');
+const { roleEnum, statusEnum } = require('./enums');
+const { forgotPasswordSchema } = require('./passwordResetSchemas');
+const AppError = require('../../utils/AppError');
+
+function legalVersions() {
+  const privacyVersion = process.env.PRIVACY_VERSION?.trim();
+  const termsVersion = process.env.TERMS_VERSION?.trim();
+  if (!privacyVersion || !termsVersion || privacyVersion.length > 30 || termsVersion.length > 30) {
+    throw new AppError(503, 'LEGAL_UNAVAILABLE', 'Las versiones de los documentos no están disponibles.');
+  }
+  return { privacyVersion, termsVersion };
+}
+
+function legalAcceptance({ privacyVersion, termsVersion }) {
+  text(privacyVersion, 'privacyVersion', 1, 30);
+  text(termsVersion, 'termsVersion', 1, 30);
+  const current = legalVersions();
+  if (current.privacyVersion !== privacyVersion || current.termsVersion !== termsVersion) {
+    throw new AppError(409, 'LEGAL_CHANGED', 'Los documentos cambiaron. Actualiza la página y revisa las versiones vigentes.');
+  }
+  return { create: [
+    { documento: 'AVISO_PRIVACIDAD', version: privacyVersion },
+    { documento: 'TERMINOS', version: termsVersion },
+  ] };
+}
+
 function userSchema(value, { admin = false, create = false } = {}) {
-  object(value, [...profileFields, ...(admin ? ['id', 'tipo', 'estatus'] : []), ...(admin || create ? ['clave'] : [])]);
-  const out = { ...value };
-  const limits = { nombre: [3, 45], fechaNacimiento: [10, 10], genero: [1, 20], domicilio: [8, 450], ciudad: [0, 120], estadoDireccion: [0, 120], codigoPostal: [0, 5], referenciasDomicilio: [0, 500] };
-  for (const [field, [min, max]] of Object.entries(limits)) out[field] = text(value[field], field, min, max, min === 0);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(out.fechaNacimiento) || Number.isNaN(Date.parse(out.fechaNacimiento))) invalid('fechaNacimiento');
-  out.telefono = text(value.telefono, 'telefono', 10, 30);
-  if (!/^[0-9 ()-]+$/.test(out.telefono)) invalid('telefono');
-  out.telefono = out.telefono.replace(/[ ()-]/g, '');
-  if (!/^\d{10}$/.test(out.telefono)) invalid('telefono');
-  out.correo = text(value.correo, 'correo', 3, 254).toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(out.correo)) invalid('correo');
-  if (out.codigoPostal && !/^\d{5}$/.test(out.codigoPostal)) invalid('codigoPostal');
-  for (const [field, bound] of [['latitud', 90], ['longitud', 180]]) {
-    if (value[field] !== undefined && value[field] !== null && value[field] !== '') {
-      if (!['number', 'string'].includes(typeof value[field]) || !Number.isFinite(Number(value[field])) || Math.abs(Number(value[field])) > bound) invalid(field);
-    }
+  const registration = create && !admin;
+  object(value, ['nombre', 'correo', ...(registration ? [] : ['telefono','genero','fechaNacimiento']),
+    ...(admin ? ['id', 'tipo', 'estatus'] : []), ...(admin || create ? ['clave'] : [])]);
+  const { correo } = forgotPasswordSchema({ correo: value.correo });
+  const out = { nombre: text(value.nombre, 'nombre', 3, 100), correo };
+  if (create || (value.clave !== undefined && value.clave !== '')) {
+    if (typeof value.clave !== 'string' || value.clave.trim().length < 8 || Buffer.byteLength(value.clave) > 72) invalid('clave');
+    out.clave = value.clave;
   }
-  if (value.id !== undefined) out.id = id(value.id);
+  if (registration) return out;
+
+  const date = text(value.fechaNacimiento, 'fechaNacimiento', 10, 10, true);
+  if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date.startsWith('0000-') ||
+    Number.isNaN(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date || Date.parse(date) > Date.now())) invalid('fechaNacimiento');
+  out.fechaNacimiento = date ? new Date(date) : null;
+  out.genero = text(value.genero, 'genero', 1, 45, true) || null;
+  out.telefono = null;
+  if (value.telefono != null && value.telefono !== '') {
+    out.telefono = normalizePhone(value.telefono);
+    if (!out.telefono) invalid('telefono');
+  }
   if (admin) {
-    if (value.tipo !== undefined && !['1', '2', '3', '4'].includes(String(value.tipo))) invalid('tipo');
-    if (value.estatus !== undefined && !['0', '1'].includes(String(value.estatus))) invalid('estatus');
-  }
-  if (create || value.clave) {
-    if (typeof value.clave !== 'string' || value.clave.length < 8 || Buffer.byteLength(value.clave) > 72) invalid('clave');
+    if (value.id !== undefined) out.id = id(value.id);
+    if (create || value.tipo !== undefined) out.tipo = roleEnum(value.tipo);
+    if (create || value.estatus !== undefined) out.estatus = statusEnum(value.estatus);
   }
   return out;
 }
+
 function loginSchema(value) {
   object(value, ['correo', 'clave']);
-  const correo = text(value.correo, 'correo', 3, 254).toLowerCase();
-  const clave = text(value.clave, 'clave', 1, 72);
+  const { correo } = forgotPasswordSchema({correo: value.correo});
+  text(value.clave, 'clave', 1, 72);
+  if (Buffer.byteLength(value.clave) > 72) invalid('clave');
   return { correo, clave: value.clave };
 }
-module.exports = { userSchema, loginSchema };
+module.exports = { userSchema, loginSchema, legalVersions, legalAcceptance };

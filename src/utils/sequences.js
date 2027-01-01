@@ -1,6 +1,9 @@
 const prisma = require("../config/prisma");
 
 const AUTO_INCREMENT_TABLES = [
+  "auth_accounts", "legal_acceptances", "customer_addresses", "orders",
+  "inventory_movements", "inventory_reservations", "order_status_history",
+  "payment_events", "refunds", "shipments", "shipment_items",
   "tcategorias",
   "tinventario",
   "tlista",

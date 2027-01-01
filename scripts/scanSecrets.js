@@ -11,7 +11,7 @@ function scanRepository() {
   const files = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
   const findings = [];
   for (const file of files) {
-    if (file.startsWith('tests/') || file.endsWith('.test.js') || file.endsWith('.test.jsx') || file === '.env.example' || !/\.(js|json|yml|yaml|md|env)$/.test(file) || !fs.existsSync(file)) continue;
+    if (file.startsWith('tests/') || file.endsWith('.test.js') || file.endsWith('.test.jsx') || file === '.env.example' || !/\.(js|ts|mts|json|yml|yaml|md|env)$/.test(file) || !fs.existsSync(file)) continue;
     const text = fs.readFileSync(file, 'utf8');
     for (const rule of scanText(text)) findings.push({ file, rule });
   }

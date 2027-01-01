@@ -42,15 +42,14 @@ test('catalog references cannot be silently reassigned on an existing inventory'
 test('checkout racing an adjustment preserves stock and cancellation restores it once', async () => {
   const { adjustStock } = require('../src/modules/inventory/inventoryService');
   const { checkout, getQuote } = require('../src/services/CheckoutService');
-  const { updateDelivery } = require('../src/services/PaymentStateService');
-  await prisma.tpedido.create({ data: { usuario: f.users[1].id, inventario: f.inventory.id, cantidad: 1, subtotal: 100 } });
+  await prisma.tpedido.create({ data: { usuario: f.users[1].id, inventario: f.inventory.id, cantidad: 1 } });
   const quote = await getQuote(f.users[1].id);
   const [payment] = await Promise.all([
     checkout({ userId: f.users[1].id, payload: { quoteHash: quote.quoteHash, metodo: 'efectivo', direccionEntrega: { nombre: 'Alice', telefono: '4421234567', domicilio: 'Calle Prueba 123', ciudad: 'Queretaro', estadoDireccion: 'Queretaro', codigoPostal: '76000' } }, idempotencyKey: 'stock-race-request' }),
     adjustStock({ inventoryId: f.inventory.id, operation: 'add', quantity: 2, reason: 'Entrada manual', actorId: f.users[0].id }),
   ]);
   assert.equal((await prisma.tinventario.findFirst()).cantidad, 6);
-  const cancel = () => updateDelivery({ paymentId: payment.pagoId, status: 'cancelado', actorId: f.users[0].id, actorRole: 1 });
+  const cancel = () => admin(`/pedidos/estado/${payment.pedidoId}`, { status: 'cancelado' }).expect(200);
   await Promise.all([cancel(), cancel()]);
   assert.equal((await prisma.tinventario.findFirst()).cantidad, 7);
   assert.equal(await prisma.inventoryMovement.count(), 3);
@@ -71,4 +70,31 @@ test('movement or audit insertion failure rolls back the whole manual adjustment
       await prisma.$executeRawUnsafe('DROP FUNCTION test_stock_failure()');
     }
   }
+});
+test('manual adjustments cannot consume reserved stock and catalog uses available quantity', async () => {
+  const { adjustStock } = require('../src/modules/inventory/inventoryService');
+  await prisma.tinventario.update({ where: { id: f.inventory.id }, data: { reservado: 4 } });
+  const item = await ProductService.getCatalogProductByInventoryId(f.inventory.id);
+  assert.equal(item.cantidad, 1);
+  assert.equal(item.disponibilidad[0].cantidad, 1);
+  assert.equal('precioCompra' in item, false);
+  const input = { inventoryId: f.inventory.id, operation: 'remove', quantity: 2, actorId: f.users[0].id, reason: 'Salida manual' };
+  await assert.rejects(adjustStock(input), error => error.code === 'OUT_OF_STOCK');
+  await adjustStock({ ...input, quantity: 1 });
+  assert.deepEqual(await ProductService.getCatalogProducts(), []);
+});
+test('catalog directories paginate, limit public branch fields and validate manager roles', async () => {
+  const branch = await request(app).get('/verSucursal?page=1&pageSize=1').expect(200);
+  assert.equal(branch.body.total, 1);
+  assert.equal('gerenteId' in branch.body.items[0], false);
+  const categories = await request(app).get('/categorias?page=1').expect(200);
+  assert.equal(categories.body.items[0].isActive, true);
+  const bad = await admin('/editarSucursal', { id: f.branch.id, gerenteId: f.users[1].id });
+  assert.equal(bad.status, 400);
+  const updated = await admin('/editarSucursal', { id: f.branch.id, gerenteId: null, estatus: 0 }).expect(200);
+  assert.equal(updated.body.gerenteId, null);
+  assert.equal(updated.body.estatus, 0);
+  assert.deepEqual((await request(app).get('/verSucursal').expect(200)).body, []);
+  const providers = await request(app).get('/verProveedor?page=1').set('Authorization', `Bearer ${f.tokens[0]}`).expect(200);
+  assert.equal(providers.body.items[0].fechaContrato, '2026-01-01T00:00:00.000Z');
 });

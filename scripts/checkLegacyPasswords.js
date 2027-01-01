@@ -10,7 +10,7 @@ async function checkLegacyPasswords({ apply = false, client = prisma } = {}) {
     if (!rows.length) return summary;
     for (const row of rows) {
       summary.scanned++;
-      if (!isHashedPassword(row.clave)) {
+      if (row.clave !== null && !isHashedPassword(row.clave)) {
         summary.legacy++;
         if (apply) {
           const hashed = await hashPassword(row.clave);

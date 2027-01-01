@@ -37,17 +37,15 @@ test('shared transactions retry serialization conflicts but not validation or un
 });
 test('a database audit failure rolls back cash collection and cancellation stock restoration', async () => {
   const { confirmCashPayment, updateDelivery } = require('../src/services/PaymentStateService');
-  const payment = await prisma.tpagos.create({ data: { usuario: f.users[1].id, metodo: 'efectivo', estado: 'pendiente', estadoEntrega: 'preparando', subtotal: 100, iva: 16, envio: 50, total: 166 } });
-  await prisma.tventas.create({ data: { usuario: f.users[1].id, pago: payment.id, producto: f.product.id, inventario: f.inventory.id, cantidad: 1, total: 100 } });
-  await prisma.tinventario.update({ where: { id: f.inventory.id }, data: { cantidad: 4 } });
+  const { pagoId, pedidoId } = await require('./helpers/fixtures').cashOrder(f);
   await prisma.$executeRawUnsafe("CREATE FUNCTION test_reject_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END $$");
   await prisma.$executeRawUnsafe('CREATE TRIGGER test_reject_audit BEFORE INSERT ON tlogs FOR EACH ROW EXECUTE FUNCTION test_reject_audit()');
   try {
-    await assert.rejects(confirmCashPayment({ paymentId: payment.id, actorId: f.users[0].id }));
-    assert.equal((await prisma.tpagos.findUnique({ where: { id: payment.id } })).estado, 'pendiente');
-    await assert.rejects(updateDelivery({ paymentId: payment.id, status: 'cancelado', actorId: f.users[0].id, actorRole: 1 }));
+    await assert.rejects(confirmCashPayment({ paymentId: pagoId, actorId: f.users[0].id }));
+    assert.equal((await prisma.tpagos.findUnique({ where: { id: pagoId } })).estado, 'PENDIENTE');
+    await assert.rejects(updateDelivery({ orderId: pedidoId, status: 'cancelado', actorId: f.users[0].id, actorRole: 1 }));
     assert.equal((await prisma.tinventario.findUnique({ where: { id: f.inventory.id } })).cantidad, 4);
-    assert.equal((await prisma.tpagos.findUnique({ where: { id: payment.id } })).estadoEntrega, 'preparando');
+    assert.equal((await prisma.customerOrder.findUnique({ where: { id: pedidoId } })).estado, 'PREPARANDO');
   } finally {
     await prisma.$executeRawUnsafe('DROP TRIGGER test_reject_audit ON tlogs');
     await prisma.$executeRawUnsafe('DROP FUNCTION test_reject_audit()');

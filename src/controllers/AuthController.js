@@ -1,12 +1,10 @@
 const AuthService = require('../services/AuthService');
-const { getRequestIp } = require('../utils/activityLog');
 
 class AuthController {
   async login(req, res, next) {
     try {
-      const requestIp = getRequestIp(req);
-      const { correo = "", clave = "" } = req.body;
-      const result = await AuthService.login(correo, clave, requestIp);
+      const { correo, clave } = require('../shared/http/validate').object(req.body, ['correo', 'clave']);
+      const result = await AuthService.login(correo, clave);
       
       return res.json({
         message: "Inicio de sesion exitoso.",
@@ -20,13 +18,13 @@ class AuthController {
 
   async register(req, res, next) {
     try {
-      const requestIp = getRequestIp(req);
-      const idUsuario = await AuthService.register(req.body, requestIp, { legacy: req.baseUrl === '/auth' });
+      const idUsuario = await AuthService.register(req.body);
       
-      return res.status(201).json({
+      res.status(201).json({
         message: "Usuario registrado con exito.",
         idUsuario,
       });
+      void require('../services/EmailVerificationService').sendForRegistration(req.body.correo);
     } catch (error) {
       return next(error);
     }

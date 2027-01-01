@@ -22,6 +22,35 @@ test('cart ignores forged subtotal and rejects invalid quantities', async () => 
   assert.equal(quote.total, '166.00');
   assert.equal(quote.items[0].subtotal, '100.00');
 });
+test('coverage uses the longest postal prefix and binds the server quote to the destination', async t => {
+  const oldRates = process.env.DELIVERY_RATES;
+  t.after(() => {
+    if (oldRates === undefined) delete process.env.DELIVERY_RATES;
+    else process.env.DELIVERY_RATES = oldRates;
+  });
+  process.env.DELIVERY_RATES = '76:75,76000:35.50,01:0';
+  const quote = code => as('get', '/carrito/cotizacion').query({ codigoPostal: code });
+  const submit = (q, codigoPostal) => buy(q, 'delivery-zone', 1, { direccionEntrega: { ...address, codigoPostal } });
+  await as('get', '/carrito/cotizacion').expect(200);
+  await as('post', '/crearCarrito').send({ inventario: f.inventory.id, cantidad: 1 }).expect(200);
+  await as('get', '/carrito/cotizacion').expect(400);
+  await quote('123').expect(400);
+  const outside = await quote('98765').expect(409);
+  assert.equal(outside.body.error.code, 'OUT_OF_COVERAGE');
+  assert.equal((await quote('01000')).body.envio, '0.00');
+  const first = (await quote('76100')).body;
+  assert.equal(first.envio, '75.00');
+  assert.equal((await submit(first, '76101')).status, 409);
+  assert.equal((await submit(first, '98765')).status, 409);
+  assert.equal(await prisma.tpagos.count(), 0);
+  const exact = (await quote('76000')).body;
+  assert.equal(exact.total, '151.50');
+  const created = await submit(exact, '76000');
+  assert.equal(created.status, 200);
+  assert.equal((await prisma.customerOrder.findFirst()).envio.toFixed(2), '35.50');
+  process.env.DELIVERY_RATES = '01:100';
+  assert.equal((await submit(exact, '76000')).body.pagoId, created.body.pagoId);
+});
 test('cash checkout is pending and idempotent, identity comes from token', async () => {
   const quote = await cart();
   const payload = { usuario: f.users[2].id };
@@ -31,7 +60,7 @@ test('cash checkout is pending and idempotent, identity comes from token', async
   const again = await buy(quote, 'same-request-0001', 1, payload);
   assert.equal(again.status, 200); assert.equal(again.body.pagoId, first.body.pagoId);
   assert.equal(await prisma.tpagos.count(), 1);
-  assert.equal((await prisma.tpagos.findFirst()).usuario, f.users[1].id);
+  assert.equal((await prisma.customerOrder.findFirst()).userId, f.users[1].id);
   assert.equal((await prisma.tinventario.findFirst()).cantidad, 4);
   assert.equal((await buy(quote, 'same-request-0001', 1, { direccionEntrega: { ...address, domicilio: 'Otra direccion 123' } })).status, 409);
 });
@@ -55,16 +84,101 @@ test('changed price or inactive product invalidates checkout', async () => {
   const quote = await cart();
   await prisma.tproductos.update({ where: { id: f.product.id }, data: { precioVenta: 120 } });
   assert.equal((await buy(quote, 'changed-price')).status, 409);
-  await prisma.tproductos.update({ where: { id: f.product.id }, data: { estatus: 0 } });
+  await prisma.tproductos.update({ where: { id: f.product.id }, data: { estatus: 'INACTIVO' } });
   assert.equal((await buy(quote, 'inactive-product')).status, 409);
   assert.equal(await prisma.tpagos.count(), 0);
 });
+const closeBranch = () => require('../src/services/BranchService')
+  .deactivateBranch(f.branch.id, '127.0.0.1', f.users[0].id);
+
+test('closed branch disappears from the catalog and other branch availability', async () => {
+  const { nombre, telefono, direccion, gerenteId } = f.branch;
+  const other = await prisma.tsucursales.create({ data: { nombre: nombre + ' 2', telefono, direccion, gerenteId, estatus: 'ACTIVO' } });
+  const stock = await prisma.tinventario.create({ data: {
+    producto: f.product.id, sucursal: other.id, proveedor: f.inventory.proveedor, cantidad: 2, estatus: 'ACTIVO',
+  } });
+  await closeBranch();
+  const catalog = await request(app).get('/api/v1/catalog').expect(200);
+  assert.deepEqual(catalog.body.items.map(item => item.id), [stock.id]);
+  await request(app).get('/productoDetalle/' + f.inventory.id).expect(404);
+  const detail = await request(app).get('/productoDetalle/' + stock.id).expect(200);
+  assert.deepEqual(detail.body.disponibilidad.map(item => item.id), [stock.id]);
+  await as('post', '/crearCarrito').send({ inventario: stock.id, cantidad: 1 }).expect(200);
+  const quote = await as('get', '/carrito/cotizacion').expect(200);
+  assert.equal((await buy(quote.body, 'active-branch')).status, 200);
+});
+
+test('closing a branch blocks cart writes and quotes but still allows removal', async () => {
+  const quote = await cart();
+  await closeBranch();
+  await as('post', '/crearCarrito').send({ inventario: f.inventory.id, cantidad: 1 }).expect(409);
+  await as('put', '/editarCarrito').send({ id: quote.items[0].id, cantidad: 2 }).expect(409);
+  const unavailable = await as('get', '/carrito/cotizacion').expect(409);
+  assert.match(unavailable.text, /Planta/);
+  const saved = await as('get', '/verCarrito/' + f.users[1].id).expect(200);
+  assert.equal(saved.body[0].disponible, false);
+  await as('delete', '/eliminarCarrito/' + quote.items[0].id).expect(200);
+  const empty = await as('get', '/carrito/cotizacion').expect(200);
+  assert.equal(empty.body.total, '0.00');
+});
+
+test('a stock drop allows the cart to retain the remaining units at current prices', async () => {
+  const line = await as('post', '/crearCarrito').send({ inventario: f.inventory.id, cantidad: 5 }).expect(200);
+  await prisma.tinventario.update({ where: { id: f.inventory.id }, data: { cantidad: 2 } });
+  await as('get', '/carrito/cotizacion').expect(409);
+  const saved = await as('get', '/verCarrito/' + f.users[1].id).expect(200);
+  assert.equal(saved.body[0].disponible, true);
+  assert.equal(saved.body[0].inventario_cant, 2);
+  await as('put', '/editarCarrito').send({ id: line.body.id, cantidad: 2 }).expect(200);
+  const quote = await as('get', '/carrito/cotizacion').expect(200);
+  assert.equal(quote.body.total, '282.00');
+});
+
+test('closing after quote invalidates checkout without moving inventory or charging', async () => {
+  const quote = await cart();
+  await closeBranch();
+  assert.equal((await buy(quote, 'closed-branch')).status, 409);
+  assert.equal(await prisma.tpagos.count(), 0);
+  assert.equal(await prisma.tventas.count(), 0);
+  assert.equal(await prisma.inventoryMovement.count(), 0);
+  assert.equal(await prisma.tpedido.count(), 1);
+  assert.equal((await prisma.tinventario.findFirst()).cantidad, 5);
+});
+
+test('checkout normalizes formatted phones before comparing retries and requires ten digits', async () => {
+  const quote = await cart();
+  const submit = telefono => buy(quote, 'phone-retry', 1, { direccionEntrega: { ...address, telefono } });
+  for (const invalid of ['', null, '442abc1234567', '+52 4421234567', '44212345678', '----------']) {
+    assert.equal((await submit(invalid)).status, 400);
+  }
+  const order = await submit('(442) 123-4567');
+  assert.equal(order.status, 200);
+  assert.equal((await submit('4421234567')).body.pagoId, order.body.pagoId);
+  assert.equal((await prisma.customerOrder.findFirst()).direccionEnvio.telefono, '4421234567');
+  assert.equal(await prisma.tpagos.count(), 1);
+});
+
 test('unverified PayPal and incomplete delivery address are rejected', async () => {
   const quote = await cart();
   assert.equal((await buy(quote, 'fake-paypal-key', 1, { metodo: 'paypal', referencia: 'fake' })).status, 400);
   assert.equal((await buy(quote, 'invalid-address', 1, { direccionEntrega: {} })).status, 400);
   assert.equal(await prisma.tpagos.count(), 0);
   assert.equal((await prisma.tinventario.findFirst()).cantidad, 5);
+});
+test('checkout enforces delivery field lengths and valid coordinate pairs, like the address book', async () => {
+  const quote = await cart();
+  const submit = patch => buy(quote, 'validated-delivery', 1, { direccionEntrega: { ...address, ...patch } });
+  for (const patch of [
+    { nombre: 'Ab' }, { domicilio: 'Calle' }, { ciudad: 'x' }, { estadoDireccion: 'x' },
+    { latitud: true, longitud: 10 }, { latitud: ' ', longitud: 10 }, { latitud: 91, longitud: 10 },
+    { latitud: 0 }, { longitud: 0 }, { referenciasDomicilio: ['invalid'] },
+  ]) {
+    assert.equal((await submit(patch)).status, 400, JSON.stringify(patch));
+  }
+  const order = await submit({ latitud: '0', longitud: '-99.45', correo: 'ignored@example.test' });
+  assert.equal(order.status, 200);
+  const stored = await prisma.customerOrder.findUnique({ where: { id: order.body.pedidoId } });
+  assert.deepEqual(stored.direccionEnvio, { ...address, referenciasDomicilio: '', latitud: 0, longitud: -99.45 });
 });
 test('database error during sale insertion rolls back payment, stock and cart', async () => {
   const quote = await cart();

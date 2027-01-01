@@ -127,81 +127,6 @@
             "type": "string",
             "maxLength": 254
           },
-          "domicilio": {
-            "type": "string",
-            "maxLength": 450,
-            "minLength": 8
-          },
-          "ciudad": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 120
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "estadoDireccion": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 120
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "codigoPostal": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^(\\d{5})?$"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "referenciasDomicilio": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "latitud": {
-            "anyOf": [
-              {
-                "type": [
-                  "number",
-                  "string"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "longitud": {
-            "anyOf": [
-              {
-                "type": [
-                  "number",
-                  "string"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "fotoPerfil": {
             "anyOf": [
               {
@@ -258,20 +183,41 @@
             "type": "string",
             "pattern": "^\\d+(\\.\\d{1,2})?$"
           },
-          "imagen": {
-            "type": "string",
-            "maxLength": 450
+          "categoriaId": {
+            "type": "integer"
           },
-          "imagenUrl": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500
-              },
-              {
-                "type": "null"
+          "sku": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "imagenes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "ruta",
+                "esPrincipal"
+              ],
+              "properties": {
+                "ruta": {
+                  "type": "string"
+                },
+                "esPrincipal": {
+                  "type": "boolean"
+                },
+                "orden": {
+                  "type": "integer"
+                },
+                "textoAlt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
               }
-            ]
+            }
           }
         },
         "required": [
@@ -398,7 +344,10 @@
               "listo",
               "enviado",
               "entregado",
-              "cancelado"
+              "cancelado",
+              "ausente",
+              "rechazado",
+              "direccion_incorrecta"
             ]
           }
         },
@@ -406,119 +355,40 @@
       },
       "RegistrationInput": {
         "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "nombre",
+          "correo",
+          "clave",
+          "privacyVersion",
+          "termsVersion"
+        ],
         "properties": {
           "nombre": {
             "type": "string",
-            "maxLength": 45,
-            "minLength": 3
-          },
-          "fechaNacimiento": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-          },
-          "genero": {
-            "type": "string",
-            "maxLength": 20
-          },
-          "telefono": {
-            "type": "string",
-            "pattern": "^\\d{10}$"
+            "minLength": 3,
+            "maxLength": 100
           },
           "correo": {
             "type": "string",
             "maxLength": 254
           },
-          "domicilio": {
-            "type": "string",
-            "maxLength": 450,
-            "minLength": 8
-          },
-          "ciudad": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 120
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "estadoDireccion": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 120
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "codigoPostal": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^(\\d{5})?$"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "referenciasDomicilio": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "latitud": {
-            "anyOf": [
-              {
-                "type": [
-                  "number",
-                  "string"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "longitud": {
-            "anyOf": [
-              {
-                "type": [
-                  "number",
-                  "string"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "clave": {
             "type": "string",
-            "maxLength": 72,
-            "minLength": 8
+            "minLength": 8,
+            "maxLength": 72
+          },
+          "privacyVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30
+          },
+          "termsVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30
           }
-        },
-        "required": [
-          "nombre",
-          "fechaNacimiento",
-          "genero",
-          "telefono",
-          "correo",
-          "domicilio",
-          "clave"
-        ],
-        "additionalProperties": false
+        }
       },
       "RegistrationResult": {
         "type": "object",
@@ -561,90 +431,11 @@
           "correo": {
             "type": "string",
             "maxLength": 254
-          },
-          "domicilio": {
-            "type": "string",
-            "maxLength": 450,
-            "minLength": 8
-          },
-          "ciudad": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 120
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "estadoDireccion": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 120
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "codigoPostal": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^(\\d{5})?$"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "referenciasDomicilio": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "latitud": {
-            "anyOf": [
-              {
-                "type": [
-                  "number",
-                  "string"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "longitud": {
-            "anyOf": [
-              {
-                "type": [
-                  "number",
-                  "string"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "required": [
           "nombre",
-          "fechaNacimiento",
-          "genero",
-          "telefono",
-          "correo",
-          "domicilio"
+          "correo"
         ],
         "additionalProperties": false
       },
@@ -676,81 +467,6 @@
             "type": "string",
             "maxLength": 254
           },
-          "domicilio": {
-            "type": "string",
-            "maxLength": 450,
-            "minLength": 8
-          },
-          "ciudad": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 120
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "estadoDireccion": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 120
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "codigoPostal": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^(\\d{5})?$"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "referenciasDomicilio": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "latitud": {
-            "anyOf": [
-              {
-                "type": [
-                  "number",
-                  "string"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "longitud": {
-            "anyOf": [
-              {
-                "type": [
-                  "number",
-                  "string"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "clave": {
             "type": "string",
             "maxLength": 72
@@ -778,11 +494,7 @@
         },
         "required": [
           "nombre",
-          "fechaNacimiento",
-          "genero",
-          "telefono",
           "correo",
-          "domicilio",
           "tipo",
           "estatus"
         ],
@@ -807,10 +519,6 @@
           "detalles": {
             "type": "string",
             "maxLength": 450
-          },
-          "categoria": {
-            "type": "string",
-            "maxLength": 45
           },
           "precioCompra": {
             "anyOf": [
@@ -838,25 +546,23 @@
               }
             ]
           },
-          "imagen": {
-            "type": "string",
-            "maxLength": 450
+          "sku": {
+            "type": "string"
           },
-          "imagenUrl": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "slug": {
+            "type": "string"
+          },
+          "rutaPrincipal": {
+            "type": "string"
+          },
+          "categoriaId": {
+            "type": "integer",
+            "minimum": 1
           }
         },
         "required": [
           "nombre",
-          "categoria",
+          "categoriaId",
           "precioCompra",
           "precioVenta"
         ],
@@ -886,10 +592,6 @@
             "type": "string",
             "maxLength": 450
           },
-          "categoria": {
-            "type": "string",
-            "maxLength": 45
-          },
           "precioCompra": {
             "anyOf": [
               {
@@ -916,20 +618,18 @@
               }
             ]
           },
-          "imagen": {
-            "type": "string",
-            "maxLength": 450
+          "sku": {
+            "type": "string"
           },
-          "imagenUrl": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "slug": {
+            "type": "string"
+          },
+          "rutaPrincipal": {
+            "type": "string"
+          },
+          "categoriaId": {
+            "type": "integer",
+            "minimum": 1
           }
         },
         "required": [],
@@ -1153,81 +853,6 @@
                             "type": "string",
                             "maxLength": 254
                           },
-                          "domicilio": {
-                            "type": "string",
-                            "maxLength": 450,
-                            "minLength": 8
-                          },
-                          "ciudad": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "maxLength": 120
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "estadoDireccion": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "maxLength": 120
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "codigoPostal": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "pattern": "^(\\d{5})?$"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "referenciasDomicilio": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "maxLength": 500
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "latitud": {
-                            "anyOf": [
-                              {
-                                "type": [
-                                  "number",
-                                  "string"
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "longitud": {
-                            "anyOf": [
-                              {
-                                "type": [
-                                  "number",
-                                  "string"
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
                           "fotoPerfil": {
                             "anyOf": [
                               {
@@ -1384,20 +1009,41 @@
                             "type": "string",
                             "pattern": "^\\d+(\\.\\d{1,2})?$"
                           },
-                          "imagen": {
-                            "type": "string",
-                            "maxLength": 450
+                          "categoriaId": {
+                            "type": "integer"
                           },
-                          "imagenUrl": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "maxLength": 500
-                              },
-                              {
-                                "type": "null"
+                          "sku": {
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "imagenes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "ruta",
+                                "esPrincipal"
+                              ],
+                              "properties": {
+                                "ruta": {
+                                  "type": "string"
+                                },
+                                "esPrincipal": {
+                                  "type": "boolean"
+                                },
+                                "orden": {
+                                  "type": "integer"
+                                },
+                                "textoAlt": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
                               }
-                            ]
+                            }
                           }
                         },
                         "required": [
@@ -1704,14 +1350,41 @@
                           "precioVenta": {
                             "type": "string"
                           },
-                          "imagen": {
+                          "categoriaId": {
+                            "type": "integer"
+                          },
+                          "sku": {
                             "type": "string"
                           },
-                          "imagenUrl": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
+                          "slug": {
+                            "type": "string"
+                          },
+                          "imagenes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "ruta",
+                                "esPrincipal"
+                              ],
+                              "properties": {
+                                "ruta": {
+                                  "type": "string"
+                                },
+                                "esPrincipal": {
+                                  "type": "boolean"
+                                },
+                                "orden": {
+                                  "type": "integer"
+                                },
+                                "textoAlt": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -1856,7 +1529,10 @@
                               "listo",
                               "enviado",
                               "entregado",
-                              "cancelado"
+                              "cancelado",
+                              "ausente",
+                              "rechazado",
+                              "direccion_incorrecta"
                             ]
                           }
                         },
@@ -2132,7 +1808,10 @@
                               "listo",
                               "enviado",
                               "entregado",
-                              "cancelado"
+                              "cancelado",
+                              "ausente",
+                              "rechazado",
+                              "direccion_incorrecta"
                             ]
                           }
                         },
@@ -2177,16 +1856,6 @@
         "description": "Public operation. Resource owners are checked server-side; role fields cannot grant access. Legacy command alias uses the same policies as the unversioned route.",
         "security": [],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "200": {
             "description": "Operation completed.",
             "content": {
@@ -2255,6 +1924,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -2291,16 +1970,6 @@
         "description": "Public operation. Resource owners are checked server-side; role fields cannot grant access. Legacy command alias uses the same policies as the unversioned route.",
         "security": [],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "201": {
             "description": "Operation completed.",
             "content": {
@@ -2325,6 +1994,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -2333,119 +2012,40 @@
             "application/json": {
               "schema": {
                 "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "nombre",
+                  "correo",
+                  "clave",
+                  "privacyVersion",
+                  "termsVersion"
+                ],
                 "properties": {
                   "nombre": {
                     "type": "string",
-                    "maxLength": 45,
-                    "minLength": 3
-                  },
-                  "fechaNacimiento": {
-                    "type": "string",
-                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-                  },
-                  "genero": {
-                    "type": "string",
-                    "maxLength": 20
-                  },
-                  "telefono": {
-                    "type": "string",
-                    "pattern": "^\\d{10}$"
+                    "minLength": 3,
+                    "maxLength": 100
                   },
                   "correo": {
                     "type": "string",
                     "maxLength": 254
                   },
-                  "domicilio": {
-                    "type": "string",
-                    "maxLength": 450,
-                    "minLength": 8
-                  },
-                  "ciudad": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 120
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "estadoDireccion": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 120
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "codigoPostal": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^(\\d{5})?$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "referenciasDomicilio": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 500
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "latitud": {
-                    "anyOf": [
-                      {
-                        "type": [
-                          "number",
-                          "string"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "longitud": {
-                    "anyOf": [
-                      {
-                        "type": [
-                          "number",
-                          "string"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
                   "clave": {
                     "type": "string",
-                    "maxLength": 72,
-                    "minLength": 8
+                    "minLength": 8,
+                    "maxLength": 72
+                  },
+                  "privacyVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 30
+                  },
+                  "termsVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 30
                   }
-                },
-                "required": [
-                  "nombre",
-                  "fechaNacimiento",
-                  "genero",
-                  "telefono",
-                  "correo",
-                  "domicilio",
-                  "clave"
-                ],
-                "additionalProperties": false
+                }
               }
             }
           }
@@ -2490,16 +2090,6 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "201": {
             "description": "Operation completed.",
             "content": {
@@ -2546,81 +2136,6 @@
                       "type": "string",
                       "maxLength": 254
                     },
-                    "domicilio": {
-                      "type": "string",
-                      "maxLength": 450,
-                      "minLength": 8
-                    },
-                    "ciudad": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "maxLength": 120
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "estadoDireccion": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "maxLength": 120
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "codigoPostal": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "pattern": "^(\\d{5})?$"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "referenciasDomicilio": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "maxLength": 500
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "latitud": {
-                      "anyOf": [
-                        {
-                          "type": [
-                            "number",
-                            "string"
-                          ]
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "longitud": {
-                      "anyOf": [
-                        {
-                          "type": [
-                            "number",
-                            "string"
-                          ]
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
                     "fotoPerfil": {
                       "anyOf": [
                         {
@@ -2640,6 +2155,16 @@
                     "estatus"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -2677,81 +2202,6 @@
                     "type": "string",
                     "maxLength": 254
                   },
-                  "domicilio": {
-                    "type": "string",
-                    "maxLength": 450,
-                    "minLength": 8
-                  },
-                  "ciudad": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 120
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "estadoDireccion": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 120
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "codigoPostal": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^(\\d{5})?$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "referenciasDomicilio": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 500
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "latitud": {
-                    "anyOf": [
-                      {
-                        "type": [
-                          "number",
-                          "string"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "longitud": {
-                    "anyOf": [
-                      {
-                        "type": [
-                          "number",
-                          "string"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
                   "clave": {
                     "type": "string",
                     "maxLength": 72
@@ -2779,11 +2229,7 @@
                 },
                 "required": [
                   "nombre",
-                  "fechaNacimiento",
-                  "genero",
-                  "telefono",
                   "correo",
-                  "domicilio",
                   "tipo",
                   "estatus"
                 ],
@@ -2819,81 +2265,6 @@
                     "type": "string",
                     "maxLength": 254
                   },
-                  "domicilio": {
-                    "type": "string",
-                    "maxLength": 450,
-                    "minLength": 8
-                  },
-                  "ciudad": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 120
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "estadoDireccion": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 120
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "codigoPostal": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^(\\d{5})?$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "referenciasDomicilio": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 500
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "latitud": {
-                    "anyOf": [
-                      {
-                        "type": [
-                          "number",
-                          "string"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "longitud": {
-                    "anyOf": [
-                      {
-                        "type": [
-                          "number",
-                          "string"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
                   "clave": {
                     "type": "string",
                     "maxLength": 72
@@ -2926,11 +2297,7 @@
                 },
                 "required": [
                   "nombre",
-                  "fechaNacimiento",
-                  "genero",
-                  "telefono",
                   "correo",
-                  "domicilio",
                   "tipo",
                   "estatus"
                 ],
@@ -3004,16 +2371,6 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "200": {
             "description": "Operation completed.",
             "content": {
@@ -3065,81 +2422,6 @@
                         "correo": {
                           "type": "string",
                           "maxLength": 254
-                        },
-                        "domicilio": {
-                          "type": "string",
-                          "maxLength": 450,
-                          "minLength": 8
-                        },
-                        "ciudad": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "maxLength": 120
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "estadoDireccion": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "maxLength": 120
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "codigoPostal": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "pattern": "^(\\d{5})?$"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "referenciasDomicilio": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "maxLength": 500
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "latitud": {
-                          "anyOf": [
-                            {
-                              "type": [
-                                "number",
-                                "string"
-                              ]
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "longitud": {
-                          "anyOf": [
-                            {
-                              "type": [
-                                "number",
-                                "string"
-                              ]
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
                         },
                         "fotoPerfil": {
                           "anyOf": [
@@ -3214,6 +2496,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -3243,90 +2535,11 @@
                   "correo": {
                     "type": "string",
                     "maxLength": 254
-                  },
-                  "domicilio": {
-                    "type": "string",
-                    "maxLength": 450,
-                    "minLength": 8
-                  },
-                  "ciudad": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 120
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "estadoDireccion": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 120
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "codigoPostal": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^(\\d{5})?$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "referenciasDomicilio": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 500
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "latitud": {
-                    "anyOf": [
-                      {
-                        "type": [
-                          "number",
-                          "string"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "longitud": {
-                    "anyOf": [
-                      {
-                        "type": [
-                          "number",
-                          "string"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
                   }
                 },
                 "required": [
                   "nombre",
-                  "fechaNacimiento",
-                  "genero",
-                  "telefono",
-                  "correo",
-                  "domicilio"
+                  "correo"
                 ],
                 "additionalProperties": false
               }
@@ -3356,81 +2569,6 @@
                     "type": "string",
                     "maxLength": 254
                   },
-                  "domicilio": {
-                    "type": "string",
-                    "maxLength": 450,
-                    "minLength": 8
-                  },
-                  "ciudad": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 120
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "estadoDireccion": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 120
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "codigoPostal": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^(\\d{5})?$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "referenciasDomicilio": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 500
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "latitud": {
-                    "anyOf": [
-                      {
-                        "type": [
-                          "number",
-                          "string"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "longitud": {
-                    "anyOf": [
-                      {
-                        "type": [
-                          "number",
-                          "string"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
                   "fotoPerfil": {
                     "type": "string",
                     "format": "binary",
@@ -3439,11 +2577,7 @@
                 },
                 "required": [
                   "nombre",
-                  "fechaNacimiento",
-                  "genero",
-                  "telefono",
-                  "correo",
-                  "domicilio"
+                  "correo"
                 ],
                 "additionalProperties": false
               }
@@ -3463,16 +2597,6 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "200": {
             "description": "Operation completed.",
             "content": {
@@ -3493,6 +2617,16 @@
                     "message"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -3581,16 +2715,6 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "200": {
             "description": "Operation completed.",
             "content": {
@@ -3637,81 +2761,6 @@
                       "type": "string",
                       "maxLength": 254
                     },
-                    "domicilio": {
-                      "type": "string",
-                      "maxLength": 450,
-                      "minLength": 8
-                    },
-                    "ciudad": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "maxLength": 120
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "estadoDireccion": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "maxLength": 120
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "codigoPostal": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "pattern": "^(\\d{5})?$"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "referenciasDomicilio": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "maxLength": 500
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "latitud": {
-                      "anyOf": [
-                        {
-                          "type": [
-                            "number",
-                            "string"
-                          ]
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "longitud": {
-                      "anyOf": [
-                        {
-                          "type": [
-                            "number",
-                            "string"
-                          ]
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
                     "fotoPerfil": {
                       "anyOf": [
                         {
@@ -3731,6 +2780,16 @@
                     "estatus"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -3768,81 +2827,6 @@
                     "type": "string",
                     "maxLength": 254
                   },
-                  "domicilio": {
-                    "type": "string",
-                    "maxLength": 450,
-                    "minLength": 8
-                  },
-                  "ciudad": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 120
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "estadoDireccion": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 120
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "codigoPostal": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^(\\d{5})?$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "referenciasDomicilio": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 500
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "latitud": {
-                    "anyOf": [
-                      {
-                        "type": [
-                          "number",
-                          "string"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "longitud": {
-                    "anyOf": [
-                      {
-                        "type": [
-                          "number",
-                          "string"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
                   "clave": {
                     "type": "string",
                     "maxLength": 72
@@ -3870,11 +2854,7 @@
                 },
                 "required": [
                   "nombre",
-                  "fechaNacimiento",
-                  "genero",
-                  "telefono",
                   "correo",
-                  "domicilio",
                   "id",
                   "tipo",
                   "estatus"
@@ -3911,81 +2891,6 @@
                     "type": "string",
                     "maxLength": 254
                   },
-                  "domicilio": {
-                    "type": "string",
-                    "maxLength": 450,
-                    "minLength": 8
-                  },
-                  "ciudad": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 120
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "estadoDireccion": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 120
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "codigoPostal": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^(\\d{5})?$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "referenciasDomicilio": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 500
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "latitud": {
-                    "anyOf": [
-                      {
-                        "type": [
-                          "number",
-                          "string"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "longitud": {
-                    "anyOf": [
-                      {
-                        "type": [
-                          "number",
-                          "string"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
                   "clave": {
                     "type": "string",
                     "maxLength": 72
@@ -4018,11 +2923,7 @@
                 },
                 "required": [
                   "nombre",
-                  "fechaNacimiento",
-                  "genero",
-                  "telefono",
                   "correo",
-                  "domicilio",
                   "id",
                   "tipo",
                   "estatus"
@@ -4140,16 +3041,6 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "200": {
             "description": "Operation completed.",
             "content": {
@@ -4175,6 +3066,16 @@
                     "url"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -4211,16 +3112,6 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "200": {
             "description": "Operation completed.",
             "content": {
@@ -4254,6 +3145,16 @@
                     "images"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -4333,16 +3234,6 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "201": {
             "description": "Operation completed.",
             "content": {
@@ -4383,20 +3274,41 @@
                       "type": "string",
                       "pattern": "^\\d+(\\.\\d{1,2})?$"
                     },
-                    "imagen": {
-                      "type": "string",
-                      "maxLength": 450
+                    "categoriaId": {
+                      "type": "integer"
                     },
-                    "imagenUrl": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "maxLength": 500
-                        },
-                        {
-                          "type": "null"
+                    "sku": {
+                      "type": "string"
+                    },
+                    "slug": {
+                      "type": "string"
+                    },
+                    "imagenes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "ruta",
+                          "esPrincipal"
+                        ],
+                        "properties": {
+                          "ruta": {
+                            "type": "string"
+                          },
+                          "esPrincipal": {
+                            "type": "boolean"
+                          },
+                          "orden": {
+                            "type": "integer"
+                          },
+                          "textoAlt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
                         }
-                      ]
+                      }
                     }
                   },
                   "required": [
@@ -4406,6 +3318,16 @@
                     "precioVenta"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -4435,10 +3357,6 @@
                     "type": "string",
                     "maxLength": 450
                   },
-                  "categoria": {
-                    "type": "string",
-                    "maxLength": 45
-                  },
                   "precioCompra": {
                     "anyOf": [
                       {
@@ -4465,25 +3383,23 @@
                       }
                     ]
                   },
-                  "imagen": {
-                    "type": "string",
-                    "maxLength": 450
+                  "sku": {
+                    "type": "string"
                   },
-                  "imagenUrl": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 500
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                  "slug": {
+                    "type": "string"
+                  },
+                  "rutaPrincipal": {
+                    "type": "string"
+                  },
+                  "categoriaId": {
+                    "type": "integer",
+                    "minimum": 1
                   }
                 },
                 "required": [
                   "nombre",
-                  "categoria",
+                  "categoriaId",
                   "precioCompra",
                   "precioVenta"
                 ],
@@ -4505,16 +3421,6 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "200": {
             "description": "Operation completed.",
             "content": {
@@ -4555,20 +3461,41 @@
                       "type": "string",
                       "pattern": "^\\d+(\\.\\d{1,2})?$"
                     },
-                    "imagen": {
-                      "type": "string",
-                      "maxLength": 450
+                    "categoriaId": {
+                      "type": "integer"
                     },
-                    "imagenUrl": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "maxLength": 500
-                        },
-                        {
-                          "type": "null"
+                    "sku": {
+                      "type": "string"
+                    },
+                    "slug": {
+                      "type": "string"
+                    },
+                    "imagenes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "ruta",
+                          "esPrincipal"
+                        ],
+                        "properties": {
+                          "ruta": {
+                            "type": "string"
+                          },
+                          "esPrincipal": {
+                            "type": "boolean"
+                          },
+                          "orden": {
+                            "type": "integer"
+                          },
+                          "textoAlt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
                         }
-                      ]
+                      }
                     }
                   },
                   "required": [
@@ -4578,6 +3505,16 @@
                     "precioVenta"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -4616,49 +3553,55 @@
                     "maxLength": 45
                   },
                   "precioCompra": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^\\d+(\\.\\d{1,2})?$"
-                      },
-                      {
-                        "type": "number",
-                        "minimum": 0,
-                        "multipleOf": 0.01
-                      }
-                    ]
+                    "type": "string",
+                    "pattern": "^\\d+(\\.\\d{1,2})?$"
                   },
                   "precioVenta": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^\\d+(\\.\\d{1,2})?$"
-                      },
-                      {
-                        "type": "number",
-                        "minimum": 0,
-                        "multipleOf": 0.01
-                      }
-                    ]
-                  },
-                  "imagen": {
                     "type": "string",
-                    "maxLength": 450
+                    "pattern": "^\\d+(\\.\\d{1,2})?$"
                   },
-                  "imagenUrl": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 500
-                      },
-                      {
-                        "type": "null"
+                  "categoriaId": {
+                    "type": "integer"
+                  },
+                  "sku": {
+                    "type": "string"
+                  },
+                  "slug": {
+                    "type": "string"
+                  },
+                  "imagenes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "ruta",
+                        "esPrincipal"
+                      ],
+                      "properties": {
+                        "ruta": {
+                          "type": "string"
+                        },
+                        "esPrincipal": {
+                          "type": "boolean"
+                        },
+                        "orden": {
+                          "type": "integer"
+                        },
+                        "textoAlt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
                       }
-                    ]
+                    }
                   }
                 },
                 "required": [
-                  "id"
+                  "id",
+                  "nombre",
+                  "precioCompra",
+                  "precioVenta"
                 ],
                 "additionalProperties": false
               }
@@ -4716,16 +3659,6 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "200": {
             "description": "Operation completed.",
             "content": {
@@ -4772,6 +3705,16 @@
                     "estatus"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -4910,16 +3853,6 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "200": {
             "description": "Operation completed.",
             "content": {
@@ -4960,20 +3893,41 @@
                       "type": "string",
                       "pattern": "^\\d+(\\.\\d{1,2})?$"
                     },
-                    "imagen": {
-                      "type": "string",
-                      "maxLength": 450
+                    "categoriaId": {
+                      "type": "integer"
                     },
-                    "imagenUrl": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "maxLength": 500
-                        },
-                        {
-                          "type": "null"
+                    "sku": {
+                      "type": "string"
+                    },
+                    "slug": {
+                      "type": "string"
+                    },
+                    "imagenes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "ruta",
+                          "esPrincipal"
+                        ],
+                        "properties": {
+                          "ruta": {
+                            "type": "string"
+                          },
+                          "esPrincipal": {
+                            "type": "boolean"
+                          },
+                          "orden": {
+                            "type": "integer"
+                          },
+                          "textoAlt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
                         }
-                      ]
+                      }
                     }
                   },
                   "required": [
@@ -4983,6 +3937,16 @@
                     "precioVenta"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -5027,10 +3991,6 @@
                     "type": "string",
                     "maxLength": 450
                   },
-                  "categoria": {
-                    "type": "string",
-                    "maxLength": 45
-                  },
                   "precioCompra": {
                     "anyOf": [
                       {
@@ -5057,20 +4017,18 @@
                       }
                     ]
                   },
-                  "imagen": {
-                    "type": "string",
-                    "maxLength": 450
+                  "sku": {
+                    "type": "string"
                   },
-                  "imagenUrl": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 500
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                  "slug": {
+                    "type": "string"
+                  },
+                  "rutaPrincipal": {
+                    "type": "string"
+                  },
+                  "categoriaId": {
+                    "type": "integer",
+                    "minimum": 1
                   }
                 },
                 "required": [],
@@ -5119,16 +4077,6 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "201": {
             "description": "Operation completed.",
             "content": {
@@ -5175,6 +4123,16 @@
                     "estatus"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -5244,16 +4202,6 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "200": {
             "description": "Operation completed.",
             "content": {
@@ -5300,6 +4248,16 @@
                     "estatus"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -5446,16 +4404,6 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "200": {
             "description": "Operation completed.",
             "content": {
@@ -5502,6 +4450,16 @@
                     "estatus"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -5605,7 +4563,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Operation completed; representation depends on the resource."
+            "description": "Server pricing and quoteHash. Codes outside configured zones return 409 OUT_OF_COVERAGE."
           },
           "default": {
             "description": "Typed API error",
@@ -5617,7 +4575,18 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "codigoPostal",
+            "in": "query",
+            "description": "Five digits, including leading zeros. Required for a nonempty cart when delivery zones are configured.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{5}$"
+            }
+          }
+        ]
       }
     },
     "/verCarrito/{usuario}": {
@@ -5669,16 +4638,6 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "200": {
             "description": "Operation completed.",
             "content": {
@@ -5714,6 +4673,16 @@
                     "subtotal"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -5757,16 +4726,6 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "200": {
             "description": "Operation completed.",
             "content": {
@@ -5802,6 +4761,16 @@
                     "subtotal"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -5959,16 +4928,6 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "200": {
             "description": "Operation completed.",
             "content": {
@@ -5995,6 +4954,16 @@
                     "inventario"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -6118,16 +5087,6 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "200": {
             "description": "Operation completed.",
             "content": {
@@ -6153,6 +5112,13 @@
                     "total": {
                       "type": "string",
                       "pattern": "^\\d+(\\.\\d{1,2})?$"
+                    },
+                    "pedidoId": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "folio": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6162,6 +5128,16 @@
                     "total"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -6269,7 +5245,144 @@
         ],
         "responses": {
           "200": {
-            "description": "Operation completed; representation depends on the resource."
+            "description": "Staff preparation, incident returns and delivered cash orders awaiting reconciliation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "estadoEntrega",
+                      "sucursales",
+                      "estado",
+                      "metodo",
+                      "total",
+                      "saldoPorCobrar",
+                      "repartidorId",
+                      "direccionEntrega",
+                      "tventas",
+                      "subtotal",
+                      "iva",
+                      "envio"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "estadoEntrega": {
+                        "enum": [
+                          "preparando",
+                          "listo",
+                          "enviado",
+                          "entregado",
+                          "cancelado",
+                          "ausente",
+                          "rechazado",
+                          "direccion_incorrecta"
+                        ]
+                      },
+                      "sucursales": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      },
+                      "estado": {
+                        "type": "string"
+                      },
+                      "metodo": {
+                        "type": "string"
+                      },
+                      "total": {
+                        "type": "string"
+                      },
+                      "saldoPorCobrar": {
+                        "type": "string"
+                      },
+                      "repartidorId": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "direccionEntrega": {
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      },
+                      "tventas": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "cantidad",
+                            "sucursal",
+                            "tproductos",
+                            "total",
+                            "precioUnitario"
+                          ],
+                          "properties": {
+                            "cantidad": {
+                              "type": "integer"
+                            },
+                            "sucursal": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "tproductos": {
+                              "type": "object",
+                              "required": [
+                                "nombre"
+                              ],
+                              "properties": {
+                                "nombre": {
+                                  "type": "string"
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            "total": {
+                              "type": "string"
+                            },
+                            "precioUnitario": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "subtotal": {
+                        "type": "string"
+                      },
+                      "iva": {
+                        "type": "string"
+                      },
+                      "envio": {
+                        "type": "string"
+                      },
+                      "pagoId": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "folio": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
           },
           "default": {
             "description": "Typed API error",
@@ -6288,23 +5401,13 @@
       "put": {
         "operationId": "commerce_put__pedidos_estado__id_",
         "summary": "PUT /pedidos/estado/{id}",
-        "description": "Requires roles 1, 3, 4. Resource owners are checked server-side; role fields cannot grant access. Legacy command alias uses the same policies as the unversioned route.",
+        "description": "Staff prepares or cancels eligible orders. A courier may report delivery or an incident only on their own active assignment. Staff must explicitly acknowledge consolidation for multiple branches and physical receipt after an incident before retry or cancellation.",
         "security": [
           {
             "bearerAuth": []
           }
         ],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "200": {
             "description": "Operation completed.",
             "content": {
@@ -6313,36 +5416,12 @@
                   "type": "object",
                   "required": [
                     "id",
-                    "estado",
-                    "total"
+                    "estadoEntrega"
                   ],
                   "properties": {
                     "id": {
                       "type": "integer",
                       "minimum": 1
-                    },
-                    "estado": {
-                      "enum": [
-                        "pendiente",
-                        "pagado",
-                        "cancelado"
-                      ]
-                    },
-                    "total": {
-                      "type": "string",
-                      "pattern": "^\\d+(\\.\\d{1,2})?$"
-                    },
-                    "subtotal": {
-                      "type": "string",
-                      "pattern": "^\\d+(\\.\\d{1,2})?$"
-                    },
-                    "iva": {
-                      "type": "string",
-                      "pattern": "^\\d+(\\.\\d{1,2})?$"
-                    },
-                    "envio": {
-                      "type": "string",
-                      "pattern": "^\\d+(\\.\\d{1,2})?$"
                     },
                     "estadoEntrega": {
                       "enum": [
@@ -6350,11 +5429,24 @@
                         "listo",
                         "enviado",
                         "entregado",
-                        "cancelado"
+                        "cancelado",
+                        "ausente",
+                        "rechazado",
+                        "direccion_incorrecta"
                       ]
                     }
                   },
-                  "additionalProperties": true
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -6383,41 +5475,23 @@
                       "preparando",
                       "listo",
                       "entregado",
-                      "cancelado"
+                      "cancelado",
+                      "ausente",
+                      "rechazado",
+                      "direccion_incorrecta"
                     ]
+                  },
+                  "consolidado": {
+                    "type": "boolean"
+                  },
+                  "recepcionConfirmada": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
                   "status"
                 ],
                 "additionalProperties": false
-              }
-            }
-          }
-        }
-      }
-    },
-    "/reparto/disponibles": {
-      "get": {
-        "operationId": "commerce_get__reparto_disponibles",
-        "summary": "GET /reparto/disponibles",
-        "description": "Requires roles 1, 4. Resource owners are checked server-side; role fields cannot grant access. Legacy command alias uses the same policies as the unversioned route.",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Operation completed; representation depends on the resource."
-          },
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
               }
             }
           }
@@ -6436,7 +5510,121 @@
         ],
         "responses": {
           "200": {
-            "description": "Operation completed; representation depends on the resource."
+            "description": "Assigned orders. Recipient details are available only in transit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "estadoEntrega",
+                      "sucursales",
+                      "estado",
+                      "metodo",
+                      "total",
+                      "saldoPorCobrar",
+                      "repartidorId",
+                      "direccionEntrega",
+                      "tventas"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "estadoEntrega": {
+                        "enum": [
+                          "preparando",
+                          "listo",
+                          "enviado",
+                          "entregado",
+                          "cancelado",
+                          "ausente",
+                          "rechazado",
+                          "direccion_incorrecta"
+                        ]
+                      },
+                      "sucursales": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      },
+                      "estado": {
+                        "type": "string"
+                      },
+                      "metodo": {
+                        "type": "string"
+                      },
+                      "total": {
+                        "type": "string"
+                      },
+                      "saldoPorCobrar": {
+                        "type": "string"
+                      },
+                      "repartidorId": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "direccionEntrega": {
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      },
+                      "tventas": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "cantidad",
+                            "sucursal",
+                            "tproductos"
+                          ],
+                          "properties": {
+                            "cantidad": {
+                              "type": "integer"
+                            },
+                            "sucursal": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "tproductos": {
+                              "type": "object",
+                              "required": [
+                                "nombre"
+                              ],
+                              "properties": {
+                                "nombre": {
+                                  "type": "string"
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "pagoId": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "folio": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
           },
           "default": {
             "description": "Typed API error",
@@ -6454,24 +5642,14 @@
     "/reparto/asignar/{id}": {
       "post": {
         "operationId": "commerce_post__reparto_asignar__id_",
-        "summary": "POST /reparto/asignar/{id}",
-        "description": "Requires roles 1, 4. Resource owners are checked server-side; role fields cannot grant access. Legacy command alias uses the same policies as the unversioned route.",
+        "summary": "Asignar un pedido a un repartidor activo (administrador o empleado)",
+        "description": "Staff assigns a ready order to an active courier. Assignment starts delivery.",
         "security": [
           {
             "bearerAuth": []
           }
         ],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "200": {
             "description": "Operation completed.",
             "content": {
@@ -6480,36 +5658,12 @@
                   "type": "object",
                   "required": [
                     "id",
-                    "estado",
-                    "total"
+                    "estadoEntrega"
                   ],
                   "properties": {
                     "id": {
                       "type": "integer",
                       "minimum": 1
-                    },
-                    "estado": {
-                      "enum": [
-                        "pendiente",
-                        "pagado",
-                        "cancelado"
-                      ]
-                    },
-                    "total": {
-                      "type": "string",
-                      "pattern": "^\\d+(\\.\\d{1,2})?$"
-                    },
-                    "subtotal": {
-                      "type": "string",
-                      "pattern": "^\\d+(\\.\\d{1,2})?$"
-                    },
-                    "iva": {
-                      "type": "string",
-                      "pattern": "^\\d+(\\.\\d{1,2})?$"
-                    },
-                    "envio": {
-                      "type": "string",
-                      "pattern": "^\\d+(\\.\\d{1,2})?$"
                     },
                     "estadoEntrega": {
                       "enum": [
@@ -6517,11 +5671,24 @@
                         "listo",
                         "enviado",
                         "entregado",
-                        "cancelado"
+                        "cancelado",
+                        "ausente",
+                        "rechazado",
+                        "direccion_incorrecta"
                       ]
                     }
                   },
-                  "additionalProperties": true
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -6539,13 +5706,20 @@
           }
         ],
         "requestBody": {
-          "required": false,
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": {},
-                "required": [],
+                "required": [
+                  "repartidorId"
+                ],
+                "properties": {
+                  "repartidorId": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
                 "additionalProperties": false
               }
             }
@@ -6714,16 +5888,6 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "200": {
             "description": "Operation completed.",
             "content": {
@@ -6769,11 +5933,24 @@
                         "listo",
                         "enviado",
                         "entregado",
-                        "cancelado"
+                        "cancelado",
+                        "ausente",
+                        "rechazado",
+                        "direccion_incorrecta"
                       ]
                     }
                   },
                   "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -6816,16 +5993,6 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "Typed API error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "200": {
             "description": "Operation completed.",
             "content": {
@@ -6874,7 +6041,10 @@
                             "listo",
                             "enviado",
                             "entregado",
-                            "cancelado"
+                            "cancelado",
+                            "ausente",
+                            "rechazado",
+                            "direccion_incorrecta"
                           ]
                         }
                       },
@@ -6885,6 +6055,16 @@
                     "seguimiento"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -7096,6 +6276,424 @@
             }
           }
         ]
+      }
+    },
+    "/pedidos/resumen": {
+      "get": {
+        "operationId": "commerce_get__pedidos_resumen",
+        "summary": "Operational counts for the signed-in role",
+        "description": "Roles 1 and 3 see active stock records with at most five units and order queues. Only role 1 sees delivered cash orders awaiting collection. Role 4 sees available jobs and own trips in transit.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Queue sizes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "preparando",
+                        "listos",
+                        "incidencias",
+                        "inventario"
+                      ],
+                      "properties": {
+                        "preparando": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "listos": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "incidencias": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "inventario": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "preparando",
+                        "listos",
+                        "incidencias",
+                        "inventario",
+                        "cobros"
+                      ],
+                      "properties": {
+                        "preparando": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "listos": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "incidencias": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "inventario": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "cobros": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "entregadas",
+                        "enRuta"
+                      ],
+                      "properties": {
+                        "enRuta": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "entregadas": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pedidos/{id}/historial": {
+      "get": {
+        "operationId": "commerce_get_order_history",
+        "summary": "Read chronological order events",
+        "description": "Administrators can read any order. Employees can only read orders in the pending queue. Other orders return 404.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Creation and recorded business events, with no raw audit fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "accion",
+                      "fecha"
+                    ],
+                    "properties": {
+                      "accion": {
+                        "type": "string"
+                      },
+                      "fecha": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/legal-versions": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "privacyVersion": {
+                      "type": "string"
+                    },
+                    "termsVersion": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "privacyVersion",
+                    "termsVersion"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reparto/repartidores": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "nombre": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "nombre"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhook/{provider}": {
+      "post": {
+        "servers": [
+          {
+            "url": "/api/payments"
+          }
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Signature",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "eventId": {
+                    "type": "string"
+                  },
+                  "referencia": {
+                    "type": "string"
+                  },
+                  "monto": {
+                    "type": "string"
+                  },
+                  "moneda": {
+                    "type": "string"
+                  },
+                  "tipo": {
+                    "enum": [
+                      "AUTORIZADO",
+                      "PAGADO",
+                      "FALLIDO",
+                      "CANCELADO"
+                    ]
+                  }
+                },
+                "required": [
+                  "eventId",
+                  "referencia",
+                  "monto",
+                  "moneda",
+                  "tipo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{id}/refunds": {
+      "post": {
+        "servers": [
+          {
+            "url": "/api/payments"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "monto": {
+                    "type": "string"
+                  },
+                  "motivo": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "monto",
+                  "motivo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "estado": {
+                      "type": "string"
+                    },
+                    "monto": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "estado",
+                    "monto"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
       }
     }
   }

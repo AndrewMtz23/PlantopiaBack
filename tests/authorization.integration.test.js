@@ -29,11 +29,11 @@ test('wishlist creation and deletion enforce token owner', async () => {
   assert.equal(await prisma.tlista.count(), 1);
 });
 test('disabled user and changed token version revoke existing access', async () => {
-  await prisma.tusuarios.update({ where: { id: f.users[1].id }, data: { estatus: 0 } });
+  await prisma.tusuarios.update({ where: { id: f.users[1].id }, data: { estatus: 'INACTIVO' } });
   assert.equal((await as('get', `/verCarrito/${f.users[1].id}`)).status, 401);
 });
 test('role changes take effect without waiting for JWT expiry', async () => {
-  await prisma.tusuarios.update({ where: { id: f.users[0].id }, data: { tipo: 2 } });
+  await prisma.tusuarios.update({ where: { id: f.users[0].id }, data: { tipo: 'CLIENTE' } });
   assert.equal((await as('get', '/verUsuario', 0)).status, 403);
 });
 test('password change revokes old token', async () => {

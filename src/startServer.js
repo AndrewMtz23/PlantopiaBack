@@ -12,6 +12,16 @@ async function startServer({ prisma, app, port, readiness = require('../scripts/
   const server = app.listen(port);
   if (server?.once) {
     const timer = setInterval(cleanup, 15 * 60 * 1000);
+    let running = false;
+    const expiry = setInterval(async () => {
+      if (running) return;
+      running = true;
+      try { await require('./services/OrderService').expireReservations(); }
+      catch { require('./infrastructure/logging/logger').writeTechnicalLog({ level: 'error', event: 'reservation_expiry_failed' }); }
+      finally { running = false; }
+    }, Number(process.env.RESERVATION_SWEEP_SECONDS || 60) * 1000);
+    expiry.unref();
+    server.once('close', () => clearInterval(expiry));
     timer.unref(); server.once('close', () => clearInterval(timer));
   }
   return server;

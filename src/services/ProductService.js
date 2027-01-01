@@ -1,16 +1,18 @@
 const AppError = require('../utils/AppError');
 const { productSchema } = require('../modules/catalog/productSchemas');
+const { availableInventory } = require('../modules/catalog/availability.mts');
 const ProductRepository = require('../repositories/ProductRepository');
 const InventoryRepository = require('../repositories/InventoryRepository');
 const prisma = require('../config/prisma');
-const path = require('path');
-const fs = require('fs/promises');
-const { storeProductImages, toPublicUploadPath } = require('../utils/imageStorage');
+const { statusNumber } = require('../modules/identity/enums');
+const { catalogSelect, productSelect, productDto, inventoryDto } = require('../modules/catalog/catalogDto');
+const { id: validateId, object } = require('../shared/http/validate');
+const { storeProductImages } = require('../utils/imageStorage');
 const { writeActivityLog } = require('../utils/activityLog');
 
 class ProductService {
   formatCatalogItem(inventory) {
-    const product = inventory.tproductos || {};
+    const product = inventory.tproductos;
     const branch = inventory.tsucursales || {};
 
     return {
@@ -18,49 +20,39 @@ class ProductService {
       inventario_id: inventory.id,
       producto_id: product.id,
       producto: product.id,
-      estatus: product.estatus,
-      inventario_estatus: inventory.estatus,
+      estatus: statusNumber(product.estatus),
+      inventario_estatus: statusNumber(inventory.estatus),
       sucursal: inventory.sucursal,
       sucursal_nombre: branch.nombre,
-      cantidad: inventory.cantidad,
+      cantidad: inventory.cantidad - inventory.reservado,
       nombre: product.nombre,
       detalles: product.detalles,
-      categoria: product.categoria,
+      categoria: product.categoria.nombre,
+      categoriaId: product.categoriaId,
+      sku: product.sku,
+      slug: product.slug,
       precioVenta: product.precioVenta,
-      imagen: product.imagen,
-      imagenUrl: product.imagenUrl,
+      imagenes: product.imagenes,
     };
   }
 
   async createProduct(payload, requestIp, adminId) {
-    payload = productSchema(payload, { create: true });
-    const { estatus, nombre, detalles, categoria, precioCompra, precioVenta, imagen, imagenUrl } = payload;
-
-    if (!nombre) throw new AppError(400, 'INVALID_INPUT', 'El nombre del producto es obligatorio.');
-
-    const product = await ProductRepository.create({
-      estatus: Number(estatus) || 1,
-      nombre,
-      detalles: detalles || '',
-      categoria,
-      precioCompra: precioCompra,
-      precioVenta: precioVenta,
-      imagen: imagen || '',
-      imagenUrl: imagenUrl || null
-    });
+    const { rutaPrincipal, ...data } = productSchema(payload, { create: true });
+    if (rutaPrincipal) data.imagenes = { create: { ruta: rutaPrincipal, esPrincipal: true } };
+    const product = await prisma.tproductos.create({ data, select: productSelect });
 
     await writeActivityLog(null, {
       usuario: adminId,
       modulo: "productos",
       accion: "crear_producto",
-      descripcion: `Se creó el producto ${nombre}.`,
+      descripcion: `Se creó el producto ${product.nombre}.`,
       entidad: "tproductos",
       entidadId: product.id,
       nivel: "info",
       ip: requestIp,
     });
 
-    return product;
+    return productDto(product);
   }
 
   async getAllProducts() {
@@ -72,15 +64,15 @@ class ProductService {
   }
 
   async createInventory(payload, requestIp, adminId) {
-    return require('../modules/inventory/inventoryService').createInventory(payload, adminId);
+    return inventoryDto(await require('../modules/inventory/inventoryService').createInventory(payload, adminId));
   }
 
   async updateInventory(id, payload, requestIp, adminId) {
-    return require('../modules/inventory/inventoryService').editInventory(id, payload, adminId);
+    return inventoryDto(await require('../modules/inventory/inventoryService').editInventory(id, payload, adminId));
   }
 
   async deactivateInventory(id, requestIp, adminId) {
-    return require('../modules/inventory/inventoryService').deactivateInventory(id, adminId);
+    return inventoryDto(await require('../modules/inventory/inventoryService').deactivateInventory(id, adminId));
   }
 
   async storeSingleProductImage(file) {
@@ -90,14 +82,22 @@ class ProductService {
   }
 
   async storeProductGallery(productId, files = []) {
-    const product = await ProductRepository.findById(productId);
+    const product = await ProductRepository.findById(validateId(productId), { select: { id: true } });
     if (!product) throw new AppError(404, 'NOT_FOUND', 'Producto no encontrado.');
     try {
       const stored = await storeProductImages({ files });
       const created = await require('../infrastructure/db/transaction').withTransaction(async tx => {
-        const rows = [];
-        for (const [index, image] of stored.entries()) rows.push(await tx.tproducto_imagenes.create({ data: { producto: product.id, ...image, esPrincipal: index === 0 ? 1 : 0 } }));
-        return rows;
+        await tx.$queryRaw`SELECT id FROM tproductos WHERE id = ${product.id} FOR UPDATE`;
+        const gallery = await tx.tproducto_imagenes.aggregate({
+          where: { producto: product.id }, _max: { orden: true },
+        });
+        const start = (gallery._max.orden ?? -1) + 1;
+        return tx.tproducto_imagenes.createManyAndReturn({
+          data: stored.map((image, index) => ({
+            producto: product.id, ...image, orden: start + index, esPrincipal: start + index === 0,
+          })),
+          select: { id: true, ruta: true, esPrincipal: true, orden: true },
+        });
       });
       files.forEach(file => { file.committed = true; });
       return created;
@@ -109,23 +109,18 @@ class ProductService {
   }
 
   async getCatalogProductByInventoryId(inventoryId) {
-    const id = Number(inventoryId);
-    if (!Number.isInteger(id) || id <= 0) {
-      throw new AppError(400, 'INVALID_INPUT', 'Id de inventario inválido.');
-    }
-
+    const id = validateId(inventoryId);
     const inventory = await prisma.tinventario.findUnique({
-      where: { id },
-      include: {
-        tproductos: {
-          include: {
-            tinventario: {
-              include: { tsucursales: true },
-              where: { estatus: 1 }
-            }
+      where: { id, ...availableInventory },
+      select: {
+        ...catalogSelect,
+        tproductos: { select: {
+          ...catalogSelect.tproductos.select,
+          tinventario: {
+            where: availableInventory,
+            select: { id: true, sucursal: true, cantidad: true, reservado: true, tsucursales: catalogSelect.tsucursales }
           }
-        },
-        tsucursales: true
+        } }
       }
     });
 
@@ -136,71 +131,76 @@ class ProductService {
       id: item.id,
       sucursal: item.sucursal,
       sucursal_nombre: item.tsucursales?.nombre,
-      cantidad: item.cantidad
+      cantidad: item.cantidad - item.reservado
     }));
 
     return product;
   }
 
   async getProductById(id) {
-    const productId = Number(id);
-    if (!Number.isInteger(productId) || productId <= 0) {
-      throw new AppError(400, 'INVALID_INPUT', 'Id de producto inválido.');
-    }
-
-    const product = await ProductRepository.findById(id, {
-      include: { tinventario: true }
-    });
+    const product = await ProductRepository.findById(validateId(id), { select: productSelect });
     if (!product) throw new AppError(404, 'NOT_FOUND', 'Producto no encontrado.');
-    return product;
+    return productDto(product);
   }
 
   async updateProduct(id, payload, requestIp, adminId) {
-    payload = productSchema(payload);
-    const productId = Number(id);
-    const existing = await ProductRepository.findById(productId);
-    if (!existing) throw new AppError(404, 'NOT_FOUND', 'Producto no encontrado.');
-
-    const updated = await ProductRepository.update(productId, {
-      ...payload,
-      estatus: payload.estatus !== undefined ? Number(payload.estatus) : existing.estatus,
-      precioCompra: payload.precioCompra !== undefined ? payload.precioCompra : existing.precioCompra,
-      precioVenta: payload.precioVenta !== undefined ? payload.precioVenta : existing.precioVenta
+    const { rutaPrincipal, ...data } = productSchema(payload);
+    const productId = validateId(id);
+    const updated = await prisma.$transaction(async tx => {
+      const where = { id: productId };
+      await tx.tproductos.update({ where, data, select: { id: true } });
+      if (rutaPrincipal !== undefined) {
+        await tx.$queryRaw`SELECT id FROM tproductos WHERE id = ${productId} FOR UPDATE`;
+        const primary = await tx.tproducto_imagenes.findFirst({
+          where: { producto: productId, esPrincipal: true }, select: { id: true },
+        });
+        if (primary && rutaPrincipal) {
+          await tx.tproducto_imagenes.update({ where: { id: primary.id }, data: { ruta: rutaPrincipal } });
+        } else if (rutaPrincipal) {
+          await tx.tproducto_imagenes.create({ data: { producto: productId, ruta: rutaPrincipal, esPrincipal: true } });
+        } else if (primary) {
+          await tx.tproducto_imagenes.delete({ where: { id: primary.id } });
+          const next = await tx.tproducto_imagenes.findFirst({
+            where: { producto: productId }, orderBy: [{ orden: 'asc' }, { id: 'asc' }], select: { id: true },
+          });
+          if (next) await tx.tproducto_imagenes.update({ where: { id: next.id }, data: { esPrincipal: true } });
+        }
+      }
+      return tx.tproductos.findUniqueOrThrow({ where, select: productSelect });
     });
 
     await writeActivityLog(null, {
       usuario: adminId,
       modulo: "productos",
       accion: "actualizar_producto",
-      descripcion: `Se actualizó el producto ${existing.nombre}.`,
+      descripcion: `Se actualizó el producto ${updated.nombre}.`,
       entidad: "tproductos",
       entidadId: productId,
       nivel: "info",
       ip: requestIp,
     });
 
-    return updated;
+    return productDto(updated);
   }
 
   async deactivateProduct(id, requestIp, adminId) {
-    const productId = Number(id);
-    const existing = await ProductRepository.findById(productId);
-    if (!existing) throw new AppError(404, 'NOT_FOUND', 'Producto no encontrado.');
-
-    const updated = await ProductRepository.update(productId, { estatus: 0 });
+    const productId = validateId(id);
+    const updated = await prisma.tproductos.update({
+      where: { id: productId }, data: { estatus: 'INACTIVO' }, select: productSelect,
+    });
 
     await writeActivityLog(null, {
       usuario: adminId,
       modulo: "productos",
       accion: "desactivar_producto",
-      descripcion: `Se desactivó el producto ${existing.nombre}.`,
+      descripcion: `Se desactivó el producto ${updated.nombre}.`,
       entidad: "tproductos",
       entidadId: productId,
       nivel: "info",
       ip: requestIp,
     });
 
-    return updated;
+    return productDto(updated);
   }
 
   async updateProductFromLegacyPayload(payload, requestIp, adminId) {
@@ -210,10 +210,11 @@ class ProductService {
 
   // Lógica de Inventario
   async updateStock(payload, requestIp, adminId) {
+    object(payload, ['productoId', 'sucursalId', 'operacion', 'cantidad', 'expectedVersion', 'reason']);
     const { integer } = require('../modules/inventory/inventoryValidation');
     const inventory = await InventoryRepository.findByProductAndBranch(integer(payload.productoId, 'producto', 1), integer(payload.sucursalId, 'sucursal', 1));
     if (!inventory) throw new (require('../utils/AppError'))(404, 'NOT_FOUND', 'Crea el inventario antes de ajustar existencias.');
-    return require('../modules/inventory/inventoryService').adjustStock({ inventoryId: inventory.id, operation: payload.operacion, quantity: payload.cantidad, expectedVersion: payload.expectedVersion, reason: payload.reason, actorId: adminId });
+    return inventoryDto(await require('../modules/inventory/inventoryService').adjustStock({ inventoryId: inventory.id, operation: payload.operacion, quantity: payload.cantidad, expectedVersion: payload.expectedVersion, reason: payload.reason, actorId: adminId }));
   }
 }
 

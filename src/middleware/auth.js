@@ -1,3 +1,4 @@
+const { roleNumber } = require('../modules/identity/enums');
 const { verifyAuthToken } = require("../utils/jwt");
 const prisma = require('../config/prisma');
 
@@ -26,10 +27,10 @@ const authenticateToken = async (req, res, next) => {
   try {
     const user = await prisma.tusuarios.findUnique({ where: { id: claims.idUsuario },
       select: { id: true, tipo: true, estatus: true, tokenVersion: true } });
-    if (!user || user.estatus !== 1 || claims.tokenVersion !== user.tokenVersion) return res.status(401).json({ error: 'Token invalido o expirado.' });
-    req.auth = { ...claims, tipo: user.tipo };
+    if (!user || user.estatus !== 'ACTIVO' || claims.tokenVersion !== user.tokenVersion) return res.status(401).json({ error: 'Token invalido o expirado.' });
+    req.auth = { ...claims, tipo: roleNumber(user.tipo) };
     return next();
-  } catch (error) {
+  } catch {
     return next(new (require('../utils/AppError'))(503, 'AUTH_UNAVAILABLE', 'No se pudo verificar la sesion. Intenta de nuevo.'));
   }
 };

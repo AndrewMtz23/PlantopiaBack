@@ -18,7 +18,7 @@ async function stageProductImage(file) {
   await fs.mkdir(root, { recursive: true });
   const target = path.join(root, name);
   try { await fs.writeFile(target, image.data, { flag: 'wx' }); }
-  catch (error) { await fs.unlink(target).catch(() => {}); throw error; }
+  catch (error) { if (error.code !== 'EEXIST') await removeFile(target); throw error; }
   return prefix + name;
 }
 async function getPendingImage(url) {
@@ -27,28 +27,27 @@ async function getPendingImage(url) {
   if (!stat || Date.now() - stat.mtimeMs > lifetime) throw new AppError(404, 'IMAGE_EXPIRED', 'La imagen temporal expiro. Vuelve a seleccionarla.');
   return target;
 }
+async function removeFile(target) {
+  try { await fs.unlink(target); }
+  catch (error) {
+    if (error.code !== 'ENOENT') require('../logging/logger').writeTechnicalLog({ level: 'error', event: 'image_cleanup_failed' });
+  }
+}
 async function withProductImages(payload, work) {
-  const urls = [...new Set(['imagen', 'imagenUrl'].map(field => payload?.[field]).filter(value => typeof value === 'string' && value.startsWith(prefix)))];
-  if (!urls.length) return work(payload);
-  const copies = [];
-  const updated = { ...payload };
+  const url = payload?.rutaPrincipal;
+  if (typeof url !== 'string' || !url.startsWith(prefix)) return work(payload);
+  const source = await getPendingImage(url);
+  const key = `media/product-${path.basename(source)}`;
+  const target = path.join(uploadsRoot, key);
+  await fs.mkdir(path.join(uploadsRoot, 'media'), { recursive: true });
+  // A deterministic key lets the expiry worker reconcile interrupted promotions.
+  await fs.copyFile(source, target, require('node:fs').constants.COPYFILE_EXCL);
   try {
-    await fs.mkdir(path.join(uploadsRoot, 'media'), { recursive: true });
-    for (const url of urls) {
-      const source = await getPendingImage(url);
-      const key = `media/product-${path.basename(source)}`;
-      const target = path.join(uploadsRoot, key);
-      // The deterministic key links an interrupted promotion to its pending
-      // record, allowing the expiry worker to reconcile a process crash.
-      await fs.copyFile(source, target, require('node:fs').constants.COPYFILE_EXCL);
-      copies.push({ source, target });
-      for (const field of ['imagen', 'imagenUrl']) if (updated[field] === url) updated[field] = `/uploads/${key}`;
-    }
-    const result = await work(updated);
-    for (const { source } of copies) await fs.unlink(source).catch(() => {});
+    const result = await work({ ...payload, rutaPrincipal: `/uploads/${key}` });
+    await removeFile(source);
     return result;
   } catch (error) {
-    for (const { target } of copies) await fs.unlink(target).catch(() => {});
+    await removeFile(target);
     throw error;
   }
 }
@@ -61,7 +60,7 @@ async function cleanupPendingImages(client) {
     if (!stat || Date.now() - stat.mtimeMs <= lifetime) continue;
     const url = `/uploads/media/product-${name}`;
     // If DB is unavailable, leave both files for a later reconciliation.
-    const used = await client.tproductos.count({ where: { OR: [{ imagen: url }, { imagenUrl: url }] } });
+    const used = await client.tproducto_imagenes.count({ where: { ruta: url } });
     if (!used) await fs.unlink(path.join(uploadsRoot, 'media', `product-${name}`)).catch(error => { if (error.code !== 'ENOENT') throw error; });
     await fs.unlink(pending).catch(error => { if (error.code !== 'ENOENT') throw error; });
   }

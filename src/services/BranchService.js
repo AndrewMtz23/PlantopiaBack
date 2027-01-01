@@ -1,196 +1,71 @@
 const BranchRepository = require('../repositories/BranchRepository');
 const ProviderRepository = require('../repositories/ProviderRepository');
+const prisma = require('../config/prisma');
 const { writeActivityLog } = require('../utils/activityLog');
+const { id, invalid } = require('../shared/http/validate');
+const { branchData, providerData } = require('../modules/catalog/productSchemas');
+const { directory } = require('../modules/catalog/directory');
+const { statusDto } = require('../modules/catalog/catalogDto');
 
-class BranchService {
-  // Sucursales
-  async createBranch(payload, requestIp, adminId) {
-    const { gerente, nombre, telefono, direccion, latitud, longitud, estatus } = payload;
-    
-    if (!nombre) throw new Error('El nombre de la sucursal es obligatorio.');
+const managers = { estatus: 'ACTIVO', tipo: { in: ['ADMINISTRADOR', 'EMPLEADO'] } };
+const branchSelect = { id: true, nombre: true, telefono: true, direccion: true, latitud: true, longitud: true, estatus: true };
 
-    const branch = await BranchRepository.create({
-      nombre,
-      gerente: Number(gerente) || 0,
-      telefono: telefono || '',
-      direccion: direccion || '',
-      latitud: latitud ? parseFloat(latitud) : null,
-      longitud: longitud ? parseFloat(longitud) : null,
-      estatus: Number(estatus) || 1
-    });
-
-    await writeActivityLog(null, {
-      usuario: adminId,
-      modulo: "sucursales",
-      accion: "crear_sucursal",
-      descripcion: `Se creó la sucursal ${nombre}.`,
-      entidad: "tsucursales",
-      entidadId: branch.id,
-      nivel: "info",
-      ip: requestIp,
-    });
-
-    return branch;
+async function save(repository, recordId, data, actorId, action) {
+  const branch = repository === BranchRepository;
+  if (data.gerenteId) {
+    const manager = await prisma.tusuarios.findFirst({ where: { id: data.gerenteId, ...managers }, select: { id: true } });
+    if (!manager) invalid('gerenteId');
   }
-
-  async getAllBranches() {
-    return await BranchRepository.findAll();
-  }
-
-  async getPublicBranches() {
-    return await BranchRepository.findAll({
-      where: { estatus: 1 },
-      orderBy: { nombre: 'asc' }
-    });
-  }
-
-  async getManagers() {
-    const prisma = require('../config/prisma');
-    return await prisma.tusuarios.findMany({
-      where: { estatus: 1, tipo: { in: [1, 3] } },
-      select: { id: true, nombre: true, correo: true, telefono: true },
-      orderBy: { nombre: 'asc' }
-    });
-  }
-
-  async updateBranch(id, payload, requestIp, adminId) {
-    const branchId = Number(id);
-    const existing = await BranchRepository.findById(branchId);
-    if (!existing) throw new Error('Sucursal no encontrada.');
-
-    const updated = await BranchRepository.update(branchId, {
-      ...payload,
-      gerente: payload.gerente !== undefined ? Number(payload.gerente) : existing.gerente,
-      latitud: payload.latitud !== undefined ? parseFloat(payload.latitud) : existing.latitud,
-      longitud: payload.longitud !== undefined ? parseFloat(payload.longitud) : existing.longitud,
-      estatus: payload.estatus !== undefined ? Number(payload.estatus) : existing.estatus
-    });
-
-    await writeActivityLog(null, {
-      usuario: adminId,
-      modulo: "sucursales",
-      accion: "actualizar_sucursal",
-      descripcion: `Se actualizó la sucursal ${existing.nombre}.`,
-      entidad: "tsucursales",
-      entidadId: branchId,
-      nivel: "info",
-      ip: requestIp,
-    });
-
-    return updated;
-  }
-
-  async deactivateBranch(id, requestIp, adminId) {
-    const branchId = Number(id);
-    if (!Number.isInteger(branchId) || branchId <= 0) {
-      throw new Error('Id de sucursal invalido.');
-    }
-
-    const existing = await BranchRepository.findById(branchId);
-    if (!existing) throw new Error('Sucursal no encontrada.');
-
-    const updated = await BranchRepository.update(branchId, { estatus: 0 });
-
-    await writeActivityLog(null, {
-      usuario: adminId,
-      modulo: "sucursales",
-      accion: "desactivar_sucursal",
-      descripcion: `Se desactivo la sucursal ${existing.nombre}.`,
-      entidad: "tsucursales",
-      entidadId: branchId,
-      nivel: "warning",
-      ip: requestIp,
-    });
-
-    return updated;
-  }
-
-  // Proveedores
-  async createProvider(payload, requestIp, adminId) {
-    const { marca, representante, telefono, correo, direccion, fechaContrato, estatus } = payload;
-    
-    if (!marca) throw new Error('La marca del proveedor es obligatoria.');
-
-    const provider = await ProviderRepository.create({
-      marca,
-      representante: representante || '',
-      telefono: telefono || '',
-      correo: correo || '',
-      direccion: direccion || '',
-      fechaContrato: fechaContrato || '',
-      estatus: Number(estatus) || 1
-    });
-
-    await writeActivityLog(null, {
-      usuario: adminId,
-      modulo: "proveedores",
-      accion: "crear_proveedor",
-      descripcion: `Se registró al proveedor ${marca}.`,
-      entidad: "tproveedores",
-      entidadId: provider.id,
-      nivel: "info",
-      ip: requestIp,
-    });
-
-    return provider;
-  }
-
-  async getAllProviders() {
-    return await ProviderRepository.findAll();
-  }
-
-  async updateProvider(id, payload, requestIp, adminId) {
-    const providerId = Number(id);
-    if (!Number.isInteger(providerId) || providerId <= 0) {
-      throw new Error('Id de proveedor invalido.');
-    }
-
-    const existing = await ProviderRepository.findById(providerId);
-    if (!existing) throw new Error('Proveedor no encontrado.');
-
-    const updated = await ProviderRepository.update(providerId, {
-      ...payload,
-      estatus: payload.estatus !== undefined ? Number(payload.estatus) : existing.estatus
-    });
-
-    await writeActivityLog(null, {
-      usuario: adminId,
-      modulo: "proveedores",
-      accion: "actualizar_proveedor",
-      descripcion: `Se actualizó el proveedor ${existing.marca}.`,
-      entidad: "tproveedores",
-      entidadId: providerId,
-      nivel: "info",
-      ip: requestIp,
-    });
-
-    return updated;
-  }
-
-  async deactivateProvider(id, requestIp, adminId) {
-    const providerId = Number(id);
-    if (!Number.isInteger(providerId) || providerId <= 0) {
-      throw new Error('Id de proveedor invalido.');
-    }
-
-    const existing = await ProviderRepository.findById(providerId);
-    if (!existing) throw new Error('Proveedor no encontrado.');
-
-    const updated = await ProviderRepository.update(providerId, { estatus: 0 });
-
-    await writeActivityLog(null, {
-      usuario: adminId,
-      modulo: "proveedores",
-      accion: "desactivar_proveedor",
-      descripcion: `Se desactivo el proveedor ${existing.marca}.`,
-      entidad: "tproveedores",
-      entidadId: providerId,
-      nivel: "warning",
-      ip: requestIp,
-    });
-
-    return updated;
-  }
+  const row = recordId === null ? await repository.create(data) : await repository.update(recordId, data);
+  await writeActivityLog(null, {
+    usuario: actorId, modulo: branch ? 'sucursales' : 'proveedores', accion: action, descripcion: action,
+    entidad: branch ? 'tsucursales' : 'tproveedores', entidadId: row.id,
+  });
+  return statusDto(row);
 }
 
+class BranchService {
+  createBranch(payload, requestIp, adminId) {
+    return save(BranchRepository, null, branchData(payload, true), adminId, 'crear_sucursal');
+  }
+
+  getAllBranches(query) {
+    return directory(BranchRepository.model, query, { select: { ...branchSelect, gerenteId: true }, dto: statusDto });
+  }
+
+  getPublicBranches(query) {
+    return directory(BranchRepository.model, query, { where: { estatus: 'ACTIVO' }, select: branchSelect, dto: statusDto });
+  }
+
+  getManagers(query) {
+    return directory(prisma.tusuarios, query, { where: managers, select: { id: true, nombre: true } });
+  }
+
+  updateBranch(branchId, payload, requestIp, adminId) {
+    return save(BranchRepository, id(branchId), branchData(payload), adminId, 'actualizar_sucursal');
+  }
+
+  deactivateBranch(branchId, requestIp, adminId) {
+    return save(BranchRepository, id(branchId), { estatus: 'INACTIVO' }, adminId, 'desactivar_sucursal');
+  }
+
+  createProvider(payload, requestIp, adminId) {
+    return save(ProviderRepository, null, providerData(payload, true), adminId, 'crear_proveedor');
+  }
+
+  getAllProviders(query) {
+    return directory(ProviderRepository.model, query, {
+      select: { id: true, marca: true, representante: true, direccion: true, telefono: true, correo: true, fechaContrato: true, estatus: true },
+      order: 'marca', dto: statusDto,
+    });
+  }
+
+  updateProvider(providerId, payload, requestIp, adminId) {
+    return save(ProviderRepository, id(providerId), providerData(payload), adminId, 'actualizar_proveedor');
+  }
+
+  deactivateProvider(providerId, requestIp, adminId) {
+    return save(ProviderRepository, id(providerId), { estatus: 'INACTIVO' }, adminId, 'desactivar_proveedor');
+  }
+}
 module.exports = new BranchService();
